@@ -1,7 +1,137 @@
 # STAIR work checkpoint
 
-Updated 2026-11-25. This is the checkpoint for continuing on either device.
+Updated 2026-12-06. This is the checkpoint for continuing on either device.
 See [CONTINUATION.md](CONTINUATION.md) for setup and exact commands.
+
+## Current checkpoint for Clayton field validation
+
+The previous pushed baseline, `700fecd`, covered the Clayton CNN and LSTM
+benchmark. The present handoff adds field-specific time series, annual
+acquisition holdouts, matched NDVI densities, and the six-date 2026 pilot.
+The [Word study guide](handoffs/2026-12-06/STAIR_Study_Guide_2026-12-06.docx)
+contains the professor briefing. Get the QGIS projects and input caches
+from the [field validation draft release](../outputs/README.md#clayton-field-validation-december-6).
+
+- **Partial-cloud pilot.** All five methods predicted the same 862 hidden
+  clear pixel-dates. Adaptive correction had the lowest pooled RMSE of
+  0.06222. Ridge and boosting scored 0.06276 and 0.06300.
+- **Missing-acquisition pilot.** On the same 6,984 pixel-dates, Landsat-only
+  temporal interpolation had RMSE 0.06771. Ridge, boosting, and STAIR
+  with fallback had RMSE 0.07444, 0.07050, and 0.08023.
+- **MODIS support.** Two-pair fusion and the same-anchor Landsat control
+  scored 0.05648 and 0.05613 on 2,981 paired cells. One-pair fusion had
+  RMSE 0.12880 versus 0.09820 for Landsat interpolation on those pixels.
+
+The latest outputs are in
+`outputs/field_validation/clayton_2026_cloud_and_modis/`. In QGIS, open
+`clayton_2026_validation.qgz`. At July 1, 2026 inspect L02 using original
+NDVI, signed error, common support, and STAIR source layers. The methods
+use retrospective anchors before and after the target. The QA masks were
+transferred from three donor dates and some were reused. Report pilot
+results with date counts and coverage.
+
+After extracting the historical reflectance cache and the December 6
+archives, rerun the pilot using a fresh output folder:
+
+```sh
+MPLBACKEND=Agg crop_env/bin/python scripts/validate_clayton_cloud_and_modis.py --output outputs/field_validation/clayton_2026_cloud_and_modis_rerun
+QT_QPA_PLATFORM=offscreen /Applications/QGIS.app/Contents/MacOS/python scripts/build_clayton_cloud_and_modis_qgis.py outputs/field_validation/clayton_2026_cloud_and_modis_rerun
+```
+
+For the next test, freeze the scoring and selection rules, withhold new
+dates and cloud shapes in additional years or fields, and compare
+temporal interpolation, current STAIR, and a two-pair-only STAIR rule
+with Landsat fallback. Report signed bias, RMSE, field-mean error and
+support by date, field, and source. Use those results before changing the
+operational fallback.
+
+## Larger field boundaries for the 2025 analysis
+
+The user reviewed the small squares and requested larger apparent whole
+fields. The current package is
+`outputs/field_validation/clayton_2025_large_fields/field_comparison.qgz`.
+The earlier 4.41 ha interior experiment remains unchanged in its own folder.
+
+`config/fields/clayton_2025_boundaries.json` stores the manual digitization
+vertices and provenance. `scripts/prepare_field_boundaries.py` creates
+editable polygons L01, L02 and L03, measuring 48.195, 40.91025 and 13.93 ha.
+Their dominant 2025 CDL labels are soybeans, corn and soybeans, respectively
+(98.5%, 96.8% and 95.9% within the 10 m polygon masks). The visible cultivated
+extents were traced using 2022 NAIP aerial imagery and checked against
+2025 Sentinel-2 context before the larger-field model results were computed.
+Pond/tree islands in L02 are holes. These remain approximate boundaries
+pending user review, without grower or cadastral confirmation. The aerial
+image is boundary context only; NDVI and model evaluation use 2025 Landsat.
+
+The updated analysis defaults to these larger fields. All 55 acquisition
+dates are included. Original field means have complete support on 29/29/28
+dates and boosted field means on 54/53/54 dates. Raster membership uses
+cell centers, so raster support area differs from geometric polygon area
+and edge cells may mix neighbouring cover. The 86 clear-field holdouts
+score identical pixels for all methods and common fully supported dates
+for field-mean comparisons. Ridge/boosting pixel RMSE is 0.06512/0.06464,
+0.05406/0.05134 and 0.06639/0.06532. Global, boosting and temporal have the
+lowest pixel RMSE in L01, L02 and L03. Field-mean RMSE rankings differ.
+
+New review figures show each larger boundary on both dated backgrounds
+and the first June–August acquisition with at least 50% missing field NDVI
+(June 4 for all three). Natural gaps have no same-day truth. Controlled
+holdouts supply accuracy evidence. QGIS has 82 valid layers and 52 layouts;
+1,320 temporal date mappings and 72 rendered band comparisons were verified.
+The raster check verifies 1,255 method/date exports. See
+[FIELD_COMPARISON.md](FIELD_COMPARISON.md) for the current commands.
+The larger-field outputs are included in the December 6 draft release.
+
+## Field-level 2025 Landsat time series
+
+The user and professor want individual field curves and cloud-filling
+comparisons. The user chose three candidate field interiors for QGIS review
+and test year 2025 using the existing models trained through 2024. This
+experiment uses Landsat before MODIS fusion. CNN/LSTM methods are outside
+this first field comparison; the fixed learned methods are ridge and
+neighborhood histogram gradient boosting, with temporal, global and
+adaptive STAIR baselines.
+
+`scripts/prepare_field_candidates.py` selects three 210 m square sampling
+interiors using homogeneous 2025 USDA CDL labels, interior distance and
+separation. F01 is classified as corn, F02 and F03 as soybeans. Each contains
+49 Landsat cells, or 4.41 ha. These polygons await visual review and do not
+represent verified whole field boundaries. No model errors enter selection.
+
+`scripts/analyse_field_timeseries.py` includes all 55 March–October 2025
+acquisition dates. Original field means are fully supported on 32, 32 and
+31 dates. The restored series supports all field cells on 54 dates for
+each field; March 8 remains partly unsupported. Curves require complete
+coverage of the same fixed polygon cells. Clear target observations are
+preserved, and model/fallback origins are explicit.
+
+Controlled tests hide a fully clear field and a 60 m guard, exclude the
+whole target date from temporal neighbors and independent references,
+and score only withheld field cells. Temporal interpolation requires
+two-sided support within 32 days per side. References require 95% clear
+chip reflectance within 21 days. Spatial calibration can use allowed
+target pixels outside the mask. Models remain fixed from 2005–2024.
+All methods share pixel scoring support; field-mean error comparisons
+also share fully supported dates.
+
+There are 32, 32 and 31 clear-field mask cases. Common-support NDVI pixel
+RMSE for ridge versus boosting is 0.07822/0.07292 (F01),
+0.04885/0.04566 (F02), and 0.04493/0.04254 (F03). Boosting improves over
+ridge on all three candidates, but adaptive correction has lower pixel
+RMSE in F01 and F03, and temporal interpolation in F02. The year was held
+out of model fitting but has been examined in previous development
+benchmarks. This is exploratory field-mask evidence, not an external
+validation site or an in-situ crop study.
+
+The local review package is
+`outputs/field_validation/clayton_2025_fields/field_comparison.qgz`.
+It includes editable polygons, per-acquisition NDVI TIFFs, temporal stacks,
+signed errors, field curves, all-date map sheets and CSV metrics.
+`README.txt`, `FINDINGS.txt` and `run.json` describe assumptions, measured
+results, support, source IDs and hashes. `scripts/build_field_qgis.py`
+builds the portable QGIS review. Reproduction and review steps are in
+[FIELD_COMPARISON.md](FIELD_COMPARISON.md). The December 6 draft release
+includes the original square-field experiment and the later larger fields.
 
 ## Clayton spatial correction with CNN and recurrent models
 

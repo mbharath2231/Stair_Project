@@ -60,3 +60,4 @@ outputs/fusion_validation/
 data/ndvi_inputs/
 data/clayton_fcc_march_october/
 outputs/daily_ndvi/
+outputs/field_validation/

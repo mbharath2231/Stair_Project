@@ -1,5 +1,66 @@
 # STAIR output downloads
 
+## Clayton field validation December 6
+
+Sign in to GitHub and open the [December 6 draft release](https://github.com/mbharath2231/Stair_Project/releases/tag/untagged-601fd827dd2389a42063).
+Download the ZIPs you need and `SHA256SUMS.txt`. Verify each download
+against its listed SHA-256 hash and extract the archives into the repository
+root. The QGIS projects use relative paths.
+
+| ZIP | Extracted results |
+| --- | --- |
+| `clayton-2026-cloud-and-modis-qgis.zip` | Latest six-date validation, QGIS project, GeoTIFFs, density plots, CSVs, and blank-scene checkpoints in `outputs/field_validation/clayton_2026_cloud_and_modis/` |
+| `clayton-2025-field-timeseries-qgis.zip` | Seasonal NDVI curves, original/restored maps, models' pixel origins, and QGIS projects in `outputs/field_validation/clayton_2025_large_fields/` and `outputs/field_validation/clayton_2025_fields/` |
+| `clayton-2005-2026-annual-holdouts-qgis.zip` | Original, ridge, and boosting comparisons, QA-matched densities, and model/split audits in `outputs/field_validation/clayton_2024_acquisition_holdout/`, `clayton_2005_2026_acquisition_holdout/`, `clayton_2005_2026_matched_comparison/`, and `clayton_2005_2026_cloudy_density/` under the same parent |
+| `clayton-boosting-and-blank-scene-diagnostics.zip` | Full date results, illustrative density plots, and blank-scene training comparison in `outputs/field_validation/clayton_cloudy_boosting_benchmark/` and `outputs/field_validation/clayton_blank_scene_training_check/` |
+| `clayton-field-validation-inputs.zip` | 2025–2026 reflectance caches, 2005–2026 QA cloud/shadow masks, field contexts, model checkpoints, and model provenance in `data/ndvi_inputs/` |
+
+Start with `outputs/field_validation/clayton_2026_cloud_and_modis/clayton_2026_validation.qgz`.
+For the per-year comparison, open `matched_annual_comparison.qgz` in the
+matched comparison folder. For the farm-field seasonal curves, open
+`field_comparison.qgz` in the larger-fields folder. Get the separate
+[historical reflectance input cache](#clayton-historical-imagery-and-validation)
+for offline refits on 2005–2024. The [December 6 Word guide](../docs/handoffs/2026-12-06/STAIR_Study_Guide_2026-12-06.docx)
+contains the professor briefing, verified results and the next validation.
+
+## Larger Clayton fields November 30
+
+The latest local QGIS project is
+`outputs/field_validation/clayton_2025_large_fields/field_comparison.qgz`.
+The portable archive is
+`outputs/field_validation/clayton-2025-large-fields-qgis.zip`.
+This revision follows approximate cultivated boundaries for three larger
+fields of 48.195, 40.91025 and 13.93 ha. It includes all 55 March–October
+2025 Landsat acquisitions, original and restored NDVI, seasonal curves,
+natural cloud examples, and paired linear/nonlinear holdout metrics.
+The editable boundaries await user review. A dated 2022 aerial background
+supports boundary review only; the analysis uses 2025 Landsat.
+
+Start with the candidate review layout, then each field's seasonal curve,
+natural cloud maps and controlled errors. The 2025 Sentinel-2 context and
+2022 NAIP context have separate dated layer names. The source definition
+and reproduction steps are in [the field workflow](../docs/FIELD_COMPARISON.md).
+This output is included in the [December 6 field validation release](#clayton-field-validation-december-6).
+
+## Clayton field-level comparison November 30
+
+The current local package is
+`outputs/field_validation/clayton_2025_fields/field_comparison.qgz`.
+`outputs/field_validation/clayton-2025-fields-qgis.zip` contains the same
+portable package with repository-relative extraction paths. It has
+three editable candidate field interiors, all 55 March–October 2025
+Landsat acquisition dates, original/restored NDVI TIFFs and temporal
+stacks, linear/nonlinear comparisons, controlled mask tests and
+per-field seasonal curves. The polygons await review and are not
+verified full field boundaries.
+
+See [the field workflow](../docs/FIELD_COMPARISON.md) for review steps,
+model installation and reproduction. `README.txt`, `FINDINGS.txt` and
+the CSVs inside the package describe results and limitations. The
+QGIS and raster verification JSON files record the export checks.
+These generated files are currently local and ignored by Git; no new
+release upload has been made for this experiment.
+
 ## Clayton deep learning spatial validation November 25
 
 Sign in to GitHub with the repository account and open the

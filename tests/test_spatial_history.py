@@ -23,6 +23,25 @@ def test_hidden_pixels_do_not_change_temporal_or_spatial_predictions(monkeypatch
         np.testing.assert_array_equal(first[-1][name], second[-1][name])
 
 
+def test_blank_scene_predictors_ignore_same_day_pixels_outside_the_training_label_mask():
+    baseline = np.full((2, 20, 20), .2)
+    target = "2025-06-12"
+    images = {"2025-06-01": baseline, target: baseline + .06, "2025-06-22": baseline + .03}
+
+    def target_case():
+        return next(row for row in experiment.scenarios_for_images(images, ("cloud",), [], blank_target=True)
+                    if row[0] == target)
+
+    first = target_case()
+    assert np.isnan(first[4]).all()
+    assert np.isfinite(first[3][:, first[2]]).all()
+    images[target][:, ~first[2]] += .1
+    second = target_case()
+    np.testing.assert_array_equal(first[3][:, first[2]], second[3][:, first[2]])
+    for method in ("temporal", "global", "adaptive"):
+        np.testing.assert_array_equal(first[-1][method], second[-1][method])
+
+
 def test_spatial_calibration_changes_only_the_supported_holdout():
     base = np.broadcast_to(np.array([0.45, 0.20])[:, None, None], (2, 2, 2)).copy()
     reference = base.copy()

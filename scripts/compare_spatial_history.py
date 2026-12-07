@@ -49,7 +49,7 @@ def scenarios(cache, year, patterns, skipped):
     yield from scenarios_for_images(images, patterns, skipped)
 
 
-def scenarios_for_images(images, patterns, skipped, *, excluded_by_target=None):
+def scenarios_for_images(images, patterns, skipped, *, excluded_by_target=None, blank_target=False):
     days = sorted(images)
     fractions = {day: float(validity(image).mean()) for day, image in images.items()}
     references = [(date.fromisoformat(day), day) for day, fraction in fractions.items()
@@ -73,7 +73,7 @@ def scenarios_for_images(images, patterns, skipped, *, excluded_by_target=None):
             continue
         reference_day = min(options)[2]
         reference = images[reference_day]
-        if reference_day not in segments:
+        if not blank_target and reference_day not in segments:
             segments[reference_day] = segment_reference(reference, **SEGMENT_SETTINGS)
         lo = bisect_left(days, (target - timedelta(days=WINDOW)).isoformat())
         hi = bisect_right(days, (target + timedelta(days=WINDOW)).isoformat())
@@ -81,9 +81,9 @@ def scenarios_for_images(images, patterns, skipped, *, excluded_by_target=None):
         stack = np.stack([images[key] for key in neighbors])
         truth = images[day]
         for pattern, forbidden in masks.items():
-            observed = np.where(forbidden, np.nan, truth)
+            observed = np.full_like(truth, np.nan) if blank_target else np.where(forbidden, np.nan, truth)
             temporal = interpolate_temporal_numpy(stack, neighbors, day, observed, max_distance_days=WINDOW).filled
-            global_fill, adaptive, metadata = restore(observed, temporal, reference, segmentation=segments[reference_day])
+            global_fill, adaptive, metadata = restore(observed, temporal, reference, segmentation=segments.get(reference_day))
             yield day, pattern, forbidden, truth, observed, reference, reference_day, metadata, {
                 "temporal": temporal, "global": global_fill, "adaptive": adaptive,
             }

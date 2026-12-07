@@ -1,0 +1,28 @@
+{
+  "description": "Approximate cultivated field boundaries, manually traced from 2022 NAIP and checked against 2025 Sentinel-2 RGB and CDL before model evaluation",
+  "coordinate_system": "Columns and rows on the existing 10 m context grid; x=727110+10*column, y=4640580-10*row; EPSG:32616",
+  "boundary_review": "pending user review; apparent cultivated extents, not cadastral or grower-confirmed management boundaries",
+  "fields": [
+    {
+      "field_id": "L01",
+      "field_name": "Central field",
+      "outer": [[241,136.5],[293.5,135],[294.5,160],[294.5,183.5],[292.5,185],[292.5,203],[290,209.5],[280,212],[267,214.5],[241,214.5],[240,205],[237,204],[236,199],[233,195],[232.5,186],[232,170.5],[224.5,170],[224.5,141.5],[232,141.5],[232,140],[240,141]],
+      "holes": []
+    },
+    {
+      "field_id": "L02",
+      "field_name": "Northeastern field",
+      "outer": [[376,130.5],[402,129.5],[430,128.5],[451.5,127.5],[452,143],[452,176.8],[442,180],[430,183],[419,185],[408,187],[396,190],[377.5,192.5],[377,179],[377,166],[377,152],[382,152],[382,146],[377,142]],
+      "holes": [
+        [[420,133],[422.5,131.8],[425,133.5],[425.5,136.8],[423.5,138.5],[420.5,138]],
+        [[411,173.5],[415,172.5],[417.5,170],[421,168],[424,167],[424.5,171],[424,175],[422.5,177.5],[418,178],[415,177.5],[413,176],[410.5,175.5]]
+      ]
+    },
+    {
+      "field_id": "L03",
+      "field_name": "Southwestern field",
+      "outer": [[192.5,319.5],[230,319],[230,326],[229,329],[230,333],[230,352],[229.5,355],[224,356],[211,356.5],[198,357],[193,357],[192.5,346],[192,333]],
+      "holes": []
+    }
+  ]
+}
