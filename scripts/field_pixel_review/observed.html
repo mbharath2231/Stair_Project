@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clayton 2025 · Observed Landsat NDVI</title>
+  <link rel="stylesheet" href="review.css">
+  <script defer src="data.js"></script>
+  <script defer src="series_chart.js"></script>
+  <script defer src="review.js"></script>
+</head>
+<body data-view="observed">
+<main>
+  <header>
+    <p class="context">Clayton field review · March–October 2025</p>
+    <h1>Observed Landsat NDVI</h1>
+    <p>Choose a 30 m field pixel to see its NDVI on every Landsat acquisition. The curve breaks where the pixel is missing.</p>
+  </header>
+  <div class="controls">
+    <label>Field <select id="field"></select></label>
+    <label>Pixel <select id="pixel"></select></label>
+    <label>Acquisition date <select id="date"></select></label>
+  </div>
+  <section class="observed-layout">
+    <div>
+      <h2 id="chart-title">Pixel time series</h2>
+      <canvas id="chart" role="img" aria-labelledby="chart-title">Observed NDVI by date. The date selector and list below give the individual values.</canvas>
+      <p id="readout" class="readout" aria-live="polite"></p>
+    </div>
+    <div>
+      <h2>Pixel location</h2>
+      <canvas id="original-map" role="img" aria-label="Field NDVI grid on the selected date. Click a pixel or select its ID above."></canvas>
+      <div class="scale"><span>−0.2</span><span class="gradient"></span><span>1.0</span></div>
+      <p class="legend"><span class="gap-key"></span> Blank cell · no original NDVI</p>
+    </div>
+  </section>
+  <div class="links">
+    <a id="field-view" href="field_observed.html">Open field-mean view</a>
+    <a id="other-view" class="action" href="cloud_fills.html">Open cloud-fill comparison</a>
+    <a id="csv" href="values/L01_observed.csv">Download original pixel values</a>
+  </div>
+  <details>
+    <summary>See all 55 dates for this pixel</summary>
+    <table><thead><tr><th scope="col">Date</th><th scope="col">Original NDVI</th></tr></thead><tbody id="series"></tbody></table>
+  </details>
+</main>
+</body>
+</html>

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clayton · Observed field-mean Landsat NDVI</title>
+  <link rel="stylesheet" href="review.css">
+  <script defer src="field_means.js"></script>
+  <script defer src="series_chart.js"></script>
+  <script defer src="field_review.js"></script>
+</head>
+<body data-view="field-observed">
+<main>
+  <header>
+    <p class="context" id="season"></p>
+    <h1>Observed field-mean NDVI</h1>
+    <p>Each point averages the original Landsat NDVI across the same 30 m field pixels. Dates with any missing pixels stay blank.</p>
+  </header>
+  <div class="controls">
+    <label>Field <select id="field"></select></label>
+    <label>Acquisition date <select id="date"></select></label>
+  </div>
+  <section aria-label="Observed field time series">
+    <p id="series-summary"></p>
+    <canvas id="chart" role="img" aria-label="Observed mean NDVI by acquisition date" aria-describedby="series-summary">See the acquisition table for observed means and dates with missing pixels.</canvas>
+    <p id="readout" class="readout" aria-live="polite"></p>
+  </section>
+  <div class="links">
+    <a id="other-view" class="action" href="field_fills.html">Compare models on missing dates</a>
+    <a id="pixel-view" href="observed.html">Inspect individual pixels</a>
+    <a href="values/field_mean_ndvi.csv" download>Download field means</a>
+  </div>
+  <details>
+    <summary>View all acquisition dates</summary>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th scope="col">Acquisition date</th><th scope="col">Observed mean NDVI</th><th scope="col">Valid original pixels</th></tr></thead>
+        <tbody id="acquisitions"></tbody>
+      </table>
+    </div>
+  </details>
+</main>
+</body>
+</html>

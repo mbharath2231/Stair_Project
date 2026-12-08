@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clayton · Reconstructed field-mean Landsat NDVI</title>
+  <link rel="stylesheet" href="review.css">
+  <script defer src="field_means.js"></script>
+  <script defer src="series_chart.js"></script>
+  <script defer src="field_review.js"></script>
+</head>
+<body data-view="field-fills">
+<main>
+  <header>
+    <p class="context" id="season"></p>
+    <h1>Reconstructed field-mean NDVI</h1>
+    <p>Compare adaptive, ridge, and boosting on dates with gaps in the original field. Each mean combines clear Landsat observations with estimates for the missing pixels. A mean stays blank if any field pixel remains unresolved.</p>
+  </header>
+  <div class="controls">
+    <label>Field <select id="field"></select></label>
+    <label>Gap acquisition date <select id="date"></select></label>
+  </div>
+  <section aria-label="Reconstructed field time series">
+    <p id="series-summary"></p>
+    <ul class="series-legend" aria-label="Time-series legend">
+      <li><span class="mark adaptive"></span>Adaptive</li>
+      <li><span class="mark ridge"></span>Ridge</li>
+      <li><span class="mark boosting"></span>Boosting</li>
+      <li><span class="mark fallback"></span>Includes fallback pixels</li>
+    </ul>
+    <canvas id="chart" role="img" aria-label="Reconstructed mean NDVI on dates with original field gaps" aria-describedby="series-summary">See the acquisition table for model means and unresolved dates.</canvas>
+    <p id="readout" class="readout" aria-live="polite"></p>
+    <div class="table-scroll">
+      <table aria-label="Model means for the selected date">
+        <thead><tr><th scope="col">Method</th><th scope="col">Full-field mean NDVI</th><th scope="col">Valid field pixels</th><th scope="col">Fallback pixels</th></tr></thead>
+        <tbody id="estimates"></tbody>
+      </table>
+    </div>
+  </section>
+  <div class="links">
+    <a id="other-view" class="action" href="field_observed.html">Open observed field means</a>
+    <a id="pixel-view" href="cloud_fills.html">Compare individual pixels</a>
+    <a href="values/field_mean_ndvi.csv" download>Download field means</a>
+  </div>
+  <details>
+    <summary>View all gap dates and model means</summary>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th scope="col">Acquisition date</th><th scope="col">Adaptive mean</th><th scope="col">Ridge mean</th><th scope="col">Boosting mean</th></tr></thead>
+        <tbody id="acquisitions"></tbody>
+      </table>
+    </div>
+  </details>
+</main>
+</body>
+</html>

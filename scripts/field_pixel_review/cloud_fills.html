@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clayton 2025 · Landsat cloud-fill comparison</title>
+  <link rel="stylesheet" href="review.css">
+  <script defer src="data.js"></script>
+  <script defer src="series_chart.js"></script>
+  <script defer src="review.js"></script>
+</head>
+<body data-view="fills">
+<main>
+  <header>
+    <p class="context">Clayton field review · March–October 2025</p>
+    <h1>Cloud-fill comparison</h1>
+    <p>Compare the same field and date across the three reconstructions. The date list includes acquisitions with missing original NDVI in this field.</p>
+  </header>
+  <div class="controls">
+    <label>Field <select id="field"></select></label>
+    <label>Acquisition date <select id="date"></select></label>
+    <label>Pixel <select id="pixel"></select></label>
+    <a href="#missing-date-series" class="series-link">View missing-date time series</a>
+  </div>
+  <div class="maps">
+    <section><h2>Original Landsat</h2><canvas id="original-map" role="img" aria-label="Original Landsat NDVI map"></canvas></section>
+    <section><h2>Adaptive correction</h2><canvas id="adaptive-map" role="img" aria-label="Adaptive correction NDVI map"></canvas></section>
+    <section><h2>Ridge regression</h2><canvas id="ridge-map" role="img" aria-label="Ridge regression NDVI map"></canvas></section>
+    <section><h2>Neighborhood boosting</h2><canvas id="boosting-map" role="img" aria-label="Neighborhood boosting NDVI map"></canvas></section>
+  </div>
+  <div class="map-legend">
+    <div class="scale"><span>−0.2</span><span class="gradient"></span><span>1.0</span></div>
+    <p class="legend"><span class="gap-key"></span> Blank cell · no NDVI</p>
+  </div>
+  <section>
+    <h2 id="coordinate">Selected pixel</h2>
+    <table aria-labelledby="coordinate">
+      <thead><tr><th scope="col">Source</th><th scope="col">NDVI</th><th scope="col">Value origin</th></tr></thead>
+      <tbody id="estimates"></tbody>
+    </table>
+  </section>
+  <section class="missing-series" id="missing-date-series" aria-labelledby="chart-title">
+    <h2 id="chart-title">Missing-date time series</h2>
+    <p id="series-summary" aria-live="polite"></p>
+    <div id="series-content">
+      <ul class="series-legend" aria-label="Time-series legend">
+        <li><span class="mark adaptive"></span>Adaptive</li>
+        <li><span class="mark ridge"></span>Ridge</li>
+        <li><span class="mark boosting"></span>Boosting</li>
+        <li><span class="mark fallback"></span>Fallback estimate</li>
+      </ul>
+      <canvas id="chart" role="img" aria-labelledby="chart-title" aria-describedby="series-summary">NDVI estimates on dates when the selected pixel was missing. Expand the date table for exact values and sources.</canvas>
+      <p class="legend">Select a date on the plot to update the maps. Unresolved values stay blank.</p>
+      <details>
+        <summary>Exact estimates and sources by date</summary>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th scope="col">Date</th><th scope="col">Adaptive</th><th scope="col">Ridge</th><th scope="col">Boosting</th></tr></thead>
+            <tbody id="missing-dates"></tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  </section>
+  <div class="links">
+    <a id="field-view" href="field_fills.html">Open field-mean view</a>
+    <a id="other-view" class="action" href="observed.html">Open observed time series</a>
+    <a id="csv" href="values/L01_gap_estimates.csv">Download missing-pixel estimates</a>
+  </div>
+</main>
+</body>
+</html>

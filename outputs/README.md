@@ -1,5 +1,31 @@
 # STAIR output downloads
 
+## Clayton NDVI viewer December 8
+
+Sign in to GitHub and download
+`clayton-2025-ndvi-pixel-and-field-viewer.zip` and `SHA256SUMS.txt` from
+the [December 8 draft release](https://github.com/mbharath2231/Stair_Project/releases/tag/untagged-31ac8f6411907f7a1ca3).
+Verify the ZIP's SHA-256 hash and extract it into the repository root.
+The folder is `outputs/field_validation/clayton_2025_pixel_review/`.
+Keep the HTML, JavaScript, CSS and `values/` together. The viewer runs
+offline after extraction.
+
+| Open | Contents |
+| --- | --- |
+| `field_observed.html` | Full-field original Landsat means and dates with incomplete coverage |
+| `field_fills.html` | Adaptive, ridge and boosting field means on gap dates |
+| `observed.html` | Original NDVI by acquisition for a selected 30 m field pixel |
+| `cloud_fills.html` | Date maps, gap-only curves and exact pixel estimates with their sources |
+| `values/` | Per-field observed and filled pixel records and all 165 field-date summaries |
+
+To regenerate the viewer, first extract
+`clayton-2025-field-timeseries-qgis.zip` from the
+[December 6 field validation release](#clayton-field-validation-december-6).
+Its larger-field run contains the existing NDVI and origin GeoTIFF stacks.
+Run the [viewer exporter](../scripts/export_field_pixel_review.py) with
+a new `--output` directory. See the [December 8 study guide](../docs/handoffs/2026-12-08/STAIR_Study_Guide_2026-12-08.docx)
+for definitions, verified results and the development checkpoint.
+
 ## Clayton field validation December 6
 
 Sign in to GitHub and open the [December 6 draft release](https://github.com/mbharath2231/Stair_Project/releases/tag/untagged-601fd827dd2389a42063).
@@ -58,8 +84,7 @@ See [the field workflow](../docs/FIELD_COMPARISON.md) for review steps,
 model installation and reproduction. `README.txt`, `FINDINGS.txt` and
 the CSVs inside the package describe results and limitations. The
 QGIS and raster verification JSON files record the export checks.
-These generated files are currently local and ignored by Git; no new
-release upload has been made for this experiment.
+The [December 6 field validation release](#clayton-field-validation-december-6) includes this earlier comparison.
 
 ## Clayton deep learning spatial validation November 25
 

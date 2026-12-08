@@ -7,6 +7,7 @@ update that day's guide and push it with the code. Use
 
 | Date | Summary | Outputs |
 | --- | --- | --- |
+| 2026-12-08 | [Clayton pixel and fixed-field NDVI viewer](2026-12-08/STAIR_Study_Guide_2026-12-08.docx) | [Offline viewer and CSV release](../../outputs/README.md#clayton-ndvi-viewer-december-8) |
 | 2026-12-06 | [Clayton field NDVI, holdouts, and fusion study guide](2026-12-06/STAIR_Study_Guide_2026-12-06.docx) | [Field experiments and offline inputs](../../outputs/README.md#clayton-field-validation-december-6) |
 | 2026-11-25 | [Clayton CNN and LSTM spatial correction study guide](2026-11-25/STAIR_Study_Guide_2026-11-25.docx) | [Deep learning benchmark archives](../../outputs/README.md#clayton-deep-learning-spatial-validation-november-25) |
 | 2026-11-24 | [Clayton Landsat time series and map sheets](2026-11-24/STAIR_Study_Guide_2026-11-24.docx) | [2024 time-series archives and input cache](../../outputs/README.md#clayton-2024-time-series-and-map-sheets-november-24) |

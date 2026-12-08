@@ -1,9 +1,44 @@
 # STAIR work checkpoint
 
-Updated 2026-12-06. This is the checkpoint for continuing on either device.
+Updated 2026-12-08. This is the checkpoint for continuing on either device.
 See [CONTINUATION.md](CONTINUATION.md) for setup and exact commands.
 
-## Current checkpoint for Clayton field validation
+## Current checkpoint for the Clayton NDVI viewer
+
+The previous checkout checkpoint, `223d7a0`, contains the field and
+fusion validation. The December 8 handoff adds offline pixel and fixed-field
+mean viewers for L01, L02 and L03 across all 55 March–October 2025 Landsat
+acquisitions. It uses the existing QA-screened and reconstructed rasters.
+
+- **Pixel views.** Read exact original NDVI at a fixed 30 m pixel or compare
+  adaptive, ridge and boosting on the dates when that pixel lacks original
+  NDVI. Each fill records its source, including fallback and unresolved values.
+- **Field-mean views.** An observed mean requires all field pixels to have
+  original NDVI. Compare model means only on dates with original gaps. Each
+  model retains the clear observations and must resolve the entire fixed field
+  to report a mean. The CSV records each method's valid and fallback counts.
+- **Verification.** The three fields had complete original means on 29, 29
+  and 28 dates. On dates with gaps, each method supplied a complete mean on
+  25 of 26 dates in L01, 24 of 26 in L02 and 26 of 27 in L03. The 165
+  field-date records were independently checked against the source GeoTIFFs.
+
+Download the [December 8 viewer release](../outputs/README.md#clayton-ndvi-viewer-december-8)
+and open `field_observed.html` or `field_fills.html` in the extracted
+`outputs/field_validation/clayton_2025_pixel_review/` folder. The
+[study guide](handoffs/2026-12-08/STAIR_Study_Guide_2026-12-08.docx) explains
+how to review the results and continue the evaluation. To rebuild, extract
+the December 6 field time-series archive and run:
+
+```sh
+crop_env/bin/python scripts/export_field_pixel_review.py --output outputs/field_validation/clayton_2025_pixel_review_rerun
+```
+
+Use the viewer to identify dates with large differences or low support.
+For accuracy claims, return to the controlled, paired Landsat holdouts.
+The independent single-anchor fusion check remains the next pipeline
+validation described below.
+
+## December 6 checkpoint for Clayton field validation
 
 The previous pushed baseline, `700fecd`, covered the Clayton CNN and LSTM
 benchmark. The present handoff adds field-specific time series, annual
