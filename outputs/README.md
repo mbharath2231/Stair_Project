@@ -1,5 +1,26 @@
 # STAIR output downloads
 
+## STAIR workflow and boosting evidence December 8
+
+These figures, the editable Draw.io diagrams, and the exact evaluation
+data are available in the checkout.
+
+| Deliverable | Location |
+| --- | --- |
+| Unified Landsat–MODIS workflow | [PDF](project_workflow/STAIR_project_workflow.pdf), [Draw.io](project_workflow/STAIR_project_workflow.drawio), [PNG](project_workflow/STAIR_project_workflow.png) |
+| Mathematical workflow | [PDF](project_workflow/STAIR_mathematical_workflow.pdf), [Draw.io](project_workflow/STAIR_mathematical_workflow.drawio), [PNG](project_workflow/STAIR_mathematical_workflow.png) |
+| Neighborhood boosting evaluation | [Four-figure report](boosting_evidence/STAIR_boosting_evidence.pdf), [paired data](boosting_evidence/paired_evidence.json), [individual figures](boosting_evidence/) |
+
+To rebuild the evaluation, first extract `clayton-cnn-spatial.zip` and
+`clayton-recurrent-spatial.zip` from the
+[November 25 draft release](#clayton-deep-learning-spatial-validation-november-25)
+into the repository root. Using the project Python, run
+`python scripts/build_boosting_evidence.py`. The regenerated figures and
+JSON go to `outputs/spatial_validation/clayton_boosting_evidence/`.
+The [December 8 supplement](../docs/handoffs/2026-12-08/STAIR_Fusion_and_Boosting_Supplement_2026-12-08.docx)
+explains the paired comparisons, the scope of the River Raisin pilot,
+and the input needed to run native-grid MODIS restoration for Clayton.
+
 ## Clayton NDVI viewer December 8
 
 Sign in to GitHub and download

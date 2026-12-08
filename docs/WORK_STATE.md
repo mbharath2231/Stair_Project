@@ -3,6 +3,26 @@
 Updated 2026-12-08. This is the checkpoint for continuing on either device.
 See [CONTINUATION.md](CONTINUATION.md) for setup and exact commands.
 
+## Unified fusion workflow and boosting evidence
+
+The project design restores Landsat and native-grid MODIS before alignment
+and fusion. The five-day River Raisin pilot exercised those stages. For
+Clayton, the existing 2005–2025 March–October cache contains MODIS already
+resampled to the 30 m Landsat grid. The native-grid MODIS reflectance and
+QA bands are the missing input for a Clayton run of the unified design.
+Use Landsat-only interpolation and observed-anchor fusion as controls.
+See the [workflow diagrams](../outputs/README.md#stair-workflow-and-boosting-evidence-december-8).
+
+The archived 2025 Clayton Landsat holdouts were re-scored on identical
+pixels. Neighborhood boosting reduced NDVI RMSE versus adaptive STAIR by
+5.6% on cloud-shaped gaps and 4.6% on stripes. Month-block intervals for
+its cloud advantage over long-history ridge include zero. Boosting lost
+to both baselines below 0.25 observed NDVI and had lower sharp-transition
+F1 on both masks. These results cover Landsat gap filling. The
+[four-figure report](../outputs/boosting_evidence/STAIR_boosting_evidence.pdf)
+shows pooled error, variation by date and observed NDVI, maps, and the
+full metric scorecard.
+
 ## Current checkpoint for the Clayton NDVI viewer
 
 The previous checkout checkpoint, `223d7a0`, contains the field and
