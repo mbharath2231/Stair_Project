@@ -39,19 +39,31 @@ def qa_flags(scene):
     return cloud.addBands(shadow).unmask(0)
 
 
-def collect_year(year, cache, masks, output):
+def collect_year(year, cache, masks, output, already_cached=None):
     path = output / f"clayton_{year}_qa.npz"
     if path.is_file():
         return
     manifest, images, _ = read_cache(cache / f"clayton_{year}.npz", year)
     sources = scene_sources(manifest)
     dates = []
+    recorded = set()
+    if already_cached is not None:
+        with np.load(already_cached / path.name, allow_pickle=False) as existing:
+            recorded.update(existing["dates"].tolist())
     for day, image in images.items():
-        if not f"{year}-03-01" <= day < f"{year}-11-01":
+        if not f"{year}-03-01" <= day < f"{year}-11-01" or day in recorded:
             continue
         observed = np.isfinite(ndvi(image)[0])
-        if min(observed[mask].mean() for mask in masks.values()) >= .25 and observed.mean() < .9999:
+        clear = [observed[mask].mean() for mask in masks.values()]
+        if already_cached is not None:
+            # Only acquisitions capable of reaching 20% cloud while retaining some truth in each field.
+            if min(clear) > 0 and (~np.isfinite(image).all(axis=0)).mean() >= .20:
+                dates.append(day)
+        elif min(clear) >= .25 and observed.mean() < .9999:
             dates.append(day)
+    if not dates:
+        print(f"{year}: no additional candidate dates", flush=True)
+        return
     stacks = []
     for offset in range(0, len(dates), 30):
         batch = dates[offset:offset + 30]
@@ -79,9 +91,13 @@ if __name__ == "__main__":
     parser.add_argument("--fields", type=Path, default=DEFAULT_FIELDS)
     parser.add_argument("--output", type=Path, default=QA_CACHE)
     parser.add_argument("--project", default="stair-project-509517")
+    parser.add_argument("--already-cached", type=Path, help="Fetch potential moderate-cloud dates absent from this QA cache")
+    parser.add_argument("--years", nargs="+", type=int, default=range(2005, 2027))
     args = parser.parse_args()
+    if args.already_cached is not None and args.already_cached.resolve() == args.output.resolve():
+        parser.error("Use a separate output directory for supplemental QA")
     _, masks = read_fields(args.fields)
     args.output.mkdir(parents=True, exist_ok=True)
     ee.Initialize(project=args.project)
     with ThreadPoolExecutor(max_workers=5) as pool:
-        list(pool.map(lambda year: collect_year(year, args.cache, masks, args.output), range(2005, 2027)))
+        list(pool.map(lambda year: collect_year(year, args.cache, masks, args.output, args.already_cached), args.years))

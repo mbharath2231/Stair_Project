@@ -41,7 +41,7 @@ def read_landsat(cache, year):
     return images
 
 
-def train(cache, held_out, workers, *, years=range(2005, 2025), blank_target=False):
+def collect_training(cache, held_out, *, years=range(2005, 2025), blank_target=False):
     ridge = RidgeFit(input_source="spatial")
     features, residuals, weights = [], [], []
     history = {}
@@ -70,18 +70,27 @@ def train(cache, held_out, workers, *, years=range(2005, 2025), blank_target=Fal
             cases.append({"date": day, "reference_date": ref_day, "training_pixels": count})
         history[str(year)] = {"available_dates": sorted(images), "training_cases": cases, "skipped": skipped}
         print(f"{year}: prepared {len(cases)} eligible training acquisitions", flush=True)
+    return ridge.finish(), np.concatenate(features), np.concatenate(residuals), np.concatenate(weights), history
+
+
+def train(cache, held_out, workers, *, years=range(2005, 2025), blank_target=False):
+    ridge, features, residuals, weights, history = collect_training(
+        cache, held_out, years=years, blank_target=blank_target)
     print("Fitting ridge and neighborhood histogram gradient boosting", flush=True)
-    boosting = fit_model("spatial_boosting", np.concatenate(features), np.concatenate(residuals),
-                         np.concatenate(weights), workers)
-    return ridge.finish(), boosting, history
+    boosting = fit_model("spatial_boosting", features, residuals, weights, workers)
+    return ridge, boosting, history
 
 
-def export_date(folder, day, truth_reflectance, dummy, predictions, origins, masks):
+def export_date(folder, day, truth_reflectance, dummy, predictions, origins, masks, *, export_reflectance=False):
     def save(name, image, bands, **tags):
         save_image(folder / f"{name}.tif", np.asarray(image, dtype=np.float32), FULL_GRID, bands, date=day, **tags)
 
     save("withheld_reflectance", truth_reflectance, ["Observed NIR", "Observed Red"], role="Scoring only")
     save("dummy_reflectance", dummy, ["Blank NIR", "Blank Red"], role="Prediction input: all NoData")
+    if export_reflectance:
+        for name in ("temporal", "ridge", "boosting"):
+            save(f"{name}_reflectance", predictions[name], ["Reconstructed NIR", "Reconstructed Red"],
+                 role=METHODS[name])
     truth = ndvi(truth_reflectance)[0]
     values = {name: ndvi(image)[0] for name, image in predictions.items() if name in PREDICTORS}
     save("truth_NDVI", truth, ["Withheld Landsat NDVI"], role="Scoring only")

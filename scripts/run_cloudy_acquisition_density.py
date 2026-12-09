@@ -48,7 +48,7 @@ def cloud_footprint(observed_reflectance, flags):
     return cloud, shadow
 
 
-def choose_cases(images, masks, flags, original_training):
+def choose_cases(images, masks, flags, original_training, *, cloud_band=None, candidate_audit=None):
     fields = np.logical_or.reduce(tuple(masks.values()))
     per_field = {fid: bits(mask[fields]) for fid, mask in masks.items()}
     dates = {key: date.fromisoformat(key) for key in images}
@@ -56,7 +56,7 @@ def choose_cases(images, masks, flags, original_training):
     valid_bits = {key: bits(mask[fields]) for key, mask in valid.items()}
     clear_chip = {key: mask.mean() for key, mask in valid.items()}
     candidates, truth_bits = {}, {}
-    for day, qa in flags.items():
+    for day, qa in sorted(flags.items()):
         cloud, shadow = cloud_footprint(images[day], qa)
         # A study-grid cloud is required. Prefer dates where an actual field is affected.
         cloud_total = int((cloud | shadow).sum())
@@ -74,6 +74,11 @@ def choose_cases(images, masks, flags, original_training):
             "original_valid_pixels": field_counts, "cloud_pixels": cloud_counts, "shadow_pixels": shadow_counts,
             "chip_cloud_pixels": int(cloud.sum()), "chip_shadow_pixels": int(shadow.sum()),
         }
+        if cloud_band is not None:
+            fraction = cloud_total / cloud.size
+            low, high = cloud_band
+            category = "lighter" if fraction < low else "heavier" if fraction > high else "moderate"
+            candidates[day].update(cloud_shadow_fraction=fraction, cloud_class=category)
         truth_bits[day] = (
             bits(observed[fields]),
             [k for k, offset in offsets.items() if -WINDOW <= offset < 0],
@@ -109,7 +114,20 @@ def choose_cases(images, masks, flags, original_training):
         affected_fields = sum(sum(c["cloud_pixels"][f] + c["shadow_pixels"][f] > 0 for f in masks) for c in cases)
         training = sum(c["original_training_target"] for c in cases)
         n = len(cases)
+        if cloud_band is not None:
+            outside = sum(max(low - c["cloud_shadow_fraction"], c["cloud_shadow_fraction"] - high, 0)
+                          for c in cases)
+            moderate = sum(c["cloud_class"] == "moderate" for c in cases)
+            return (moderate, minimum >= .5, -outside, references, field_cloudy, training, minimum), cases
         return (minimum >= .5, n, field_cloudy, references, affected_fields, training, minimum), cases
+
+    if cloud_band is not None:
+        if len(candidates) < 3:
+            raise ValueError(f"Only {len(candidates)} scorable cloudy acquisitions in {next(iter(dates.values())).year}")
+        if candidate_audit is not None:
+            candidate_audit.update(cloudy_candidates=len(candidates), moderate_candidates=sum(
+                case["cloud_class"] == "moderate" for case in candidates.values()))
+        return max((evaluate(days) for days in combinations(candidates, 3)), key=lambda item: item[0])[1]
 
     # Prefer at least two targets. Retain fallbacks and lower-coverage dates as explicit cases if needed.
     sizes = (2, 3) if len(candidates) >= 2 else (1,)

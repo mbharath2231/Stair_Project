@@ -46,10 +46,11 @@ def design(adaptive, reference, day, spatial):
 class NonlinearCorrection:
     algorithm: str
     estimator: object
+    correction_weight: float = 1.0
 
     def predict_rows(self, predictors, baseline):
         columns = predictors if self.algorithm == "spatial_boosting" else predictors[:, :BASE_COLUMNS]
-        return baseline + self.estimator.predict(columns) * TARGET_SCALE
+        return baseline + self.estimator.predict(columns) * TARGET_SCALE * self.correction_weight
 
     def predict(self, adaptive, reference, day):
         predictors = design(adaptive, reference, day, self.algorithm == "spatial_boosting")
@@ -60,7 +61,7 @@ class NonlinearCorrection:
         return result
 
 
-def fit_model(algorithm, x, residual, weights, workers):
+def fit_model(algorithm, x, residual, weights, workers, *, boosting_settings=None, correction_weight=1.0):
     """Fit a reproducible candidate on date-balanced reflectance residuals."""
     from sklearn.ensemble import ExtraTreesRegressor, HistGradientBoostingRegressor, RandomForestRegressor
     from sklearn.linear_model import Ridge
@@ -80,13 +81,14 @@ def fit_model(algorithm, x, residual, weights, workers):
         estimator.fit(predictors, target, ridge__sample_weight=sample_weight)
     elif algorithm in ("boosting", "spatial_boosting"):
         leaves = 23 if algorithm == "spatial_boosting" else 15
-        estimator = MultiOutputRegressor(HistGradientBoostingRegressor(
-            max_iter=75, max_leaf_nodes=leaves, learning_rate=0.08, min_samples_leaf=120,
-            max_bins=63, l2_regularization=2, early_stopping=False, random_state=2024))
+        settings = dict(max_iter=75, max_leaf_nodes=leaves, learning_rate=0.08, min_samples_leaf=120,
+                        max_bins=63, l2_regularization=2, early_stopping=False, random_state=2024)
+        settings.update(boosting_settings or {})
+        estimator = MultiOutputRegressor(HistGradientBoostingRegressor(**settings))
         estimator.fit(predictors, target, sample_weight=sample_weight)
     else:
         tree = RandomForestRegressor if algorithm == "forest" else ExtraTreesRegressor
         estimator = tree(n_estimators=40, max_depth=12, min_samples_leaf=96, max_features=0.8,
                          bootstrap=True, max_samples=min(len(x), 100_000), random_state=2024, n_jobs=workers)
         estimator.fit(predictors, target, sample_weight=sample_weight)
-    return NonlinearCorrection(algorithm, estimator)
+    return NonlinearCorrection(algorithm, estimator, correction_weight)

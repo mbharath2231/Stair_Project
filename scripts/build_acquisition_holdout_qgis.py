@@ -48,6 +48,16 @@ def add_score_mask(project, group, path):
     ]))
 
 
+def add_cloud_mask(project, group, path):
+    if path.is_file():
+        layer = add_raster(project, group, path, "Original QA cloud and shadow")
+        layer.setRenderer(QgsPalettedRasterRenderer(layer.dataProvider(), 1, [
+            QgsPalettedRasterRenderer.Class(0, QColor("transparent"), "Other"),
+            QgsPalettedRasterRenderer.Class(1, QColor("#eb9d3e"), "Cloud"),
+            QgsPalettedRasterRenderer.Class(2, QColor("#906ab9"), "Shadow"),
+        ]))
+
+
 def save_verified(project, target, expected_layouts):
     if not project.write(str(target)):
         raise RuntimeError(f"Could not save {target}")
@@ -66,8 +76,10 @@ def save_verified(project, target, expected_layouts):
 def build(directory):
     report = json.loads((directory / "run.json").read_text())
     annual = "test_years" in report
+    exact_three = report.get("dates_per_year") == 3
     days = report["test_dates"]
     partial = {case["date"] for case in report["cases"] if case.get("partial_truth")}
+    clouds = {case["date"]: case for case in report["cases"] if "cloud_class" in case}
     project = QgsProject.instance()
     project.clear()
     span = days[0][:4] if days[0][:4] == days[-1][:4] else f"{days[0][:4]}–{days[-1][:4]}"
@@ -83,6 +95,9 @@ def build(directory):
             title = f"{year} | Partial reference" if any(day.startswith(str(year)) for day in partial) else str(year)
             year_groups[str(year)] = dates.addGroup(title)
         picture_layout(project, directory, "annual_comparison.png", "Annual RMSE and coverage", width=360, height=245)
+        if exact_three:
+            picture_layout(project, directory, "holdout_calendar.png", "Which Landsat dates were withheld",
+                           width=360, height=250)
     methods = {
         "truth": "Withheld Landsat NDVI | Scoring reference",
         "dummy": "Blank Landsat target NDVI | NoData everywhere",
@@ -94,11 +109,15 @@ def build(directory):
     }
     for day in days:
         parent = year_groups[day[:4]] if annual else dates
-        group = parent.addGroup(f"{day} | Partial observed truth" if day in partial else day)
+        suffix = " | Partial observed truth" if day in partial else ""
+        if day in clouds:
+            case = clouds[day]
+            suffix = f" | {case['cloud_shadow_fraction']:.1%} cloud/shadow ({case['cloud_class']})"
+        group = parent.addGroup(day + suffix)
         base = directory / "dates" / day
         layers = {}
         for key, title in methods.items():
-            if annual and key in {"global", "adaptive"}:
+            if annual and not exact_three and key in {"global", "adaptive"}:
                 continue
             layer = add_raster(project, group, base / f"{key}_NDVI.tif", title)
             layer.setRenderer(ndvi_renderer(layer, (-.2, 1)))
@@ -110,6 +129,7 @@ def build(directory):
             add_raster(project, group, base / "withheld_reflectance.tif", "Withheld NIR and Red reflectance")
             add_raster(project, group, base / "dummy_reflectance.tif", "Blank NIR and Red reflectance")
         add_score_mask(project, group, base / "score_mask.tif")
+        add_cloud_mask(project, group, base / "withheld_cloud_shadow.tif")
         for key in ("ridge", "boosting"):
             origin = add_raster(project, group, base / f"{key}_origin.tif", f"{methods[key]} | Pixel origin")
             origin.setRenderer(QgsPalettedRasterRenderer(origin.dataProvider(), 1, [
@@ -119,6 +139,18 @@ def build(directory):
                     (3, "#df9b39", "Ridge fallback"),
                     (4, "#9377b5", "Adaptive fallback"),
                 )]))
+        if exact_three:
+            reflectance = group.addGroup("Red and NIR reflectance")
+            for stem, title in (
+                ("withheld", "Withheld Landsat | Observed NIR and red"),
+                ("dummy", "Blank model input | NIR and red"),
+                ("temporal", "Temporal | Reconstructed NIR and red"),
+                ("ridge", "Ridge | Reconstructed NIR and red"),
+                ("boosting", "Boosting | Reconstructed NIR and red"),
+            ):
+                add_raster(project, reflectance, base / f"{stem}_reflectance.tif", title)
+            reflectance.setIsMutuallyExclusive(True, -1)
+            reflectance.setExpanded(False)
         group.setIsMutuallyExclusive(True, 0)
         group.setExpanded(False)
         extent = layers["truth"].extent()
@@ -128,7 +160,55 @@ def build(directory):
         group.setExpanded(False)
     dates.setIsMutuallyExclusive(True, len(year_groups) - 1 if annual else 0)
     project.viewSettings().setDefaultViewExtent(QgsReferencedRectangle(extent, project.crs()))
-    save_verified(project, directory / "acquisition_holdout.qgz", len(days) + annual)
+    save_verified(project, directory / "acquisition_holdout.qgz", len(days) + annual + exact_three)
+
+
+def build_tuned(directory):
+    report = json.loads((directory / "run.json").read_text(encoding="utf-8"))
+    project = QgsProject.instance()
+    project.clear()
+    project.setTitle("Clayton | Current and tuned neighborhood boosting")
+    project.setFilePathStorage(Qgis.FilePathType.Relative)
+    add_field_boundaries(project, directory)
+    group = project.layerTreeRoot().addGroup("Held-out acquisitions")
+    years = {str(year): group.addGroup(str(year)) for year in report["test_years"]}
+    clouds = report.get("cloud_cohort", {}).get("dates", {})
+    for day in report["tests"]:
+        folder = directory / "dates" / day
+        details = clouds.get(day)
+        suffix = f" | {details['cloud_shadow_fraction']:.1%} ({details['cloud_class']})" if details else ""
+        date_group = years[day[:4]].addGroup(day + suffix)
+        for key, title in (
+            ("truth", "Withheld observed Landsat"),
+            ("temporal", "Temporal interpolation"),
+            ("ridge", "Ridge"),
+            ("boosting", "Current neighborhood boosting"),
+            ("tuned", "Tuned neighborhood boosting"),
+        ):
+            layer = add_raster(project, date_group, folder / f"{key}_NDVI.tif", title)
+            layer.setRenderer(ndvi_renderer(layer, (-.2, 1)))
+        signed = add_raster(project, date_group, folder / "tuned_error.tif", "Tuned minus observed NDVI")
+        signed.setRenderer(diverging(signed, .2))
+        improvement = add_raster(project, date_group, folder / "absolute_error_improvement.tif",
+                                 "Absolute error change | Positive favors tuning")
+        improvement.setRenderer(diverging(improvement, .045, positive_blue=True))
+        add_score_mask(project, date_group, folder / "score_mask.tif")
+        add_cloud_mask(project, date_group, folder / "withheld_cloud_shadow.tif")
+        date_group.setIsMutuallyExclusive(True, 0)
+        date_group.setExpanded(False)
+    for year in years.values():
+        year.setIsMutuallyExclusive(True, 0)
+        year.setExpanded(False)
+    group.setIsMutuallyExclusive(True, 0)
+    project.viewSettings().setDefaultViewExtent(QgsReferencedRectangle(layer.extent(), project.crs()))
+    picture_layout(project, directory, "comparison_summary.png", "Pooled and paired date scores",
+                   width=380, height=157)
+    picture_layout(project, directory, "error_change_examples.png", "Paired error map examples",
+                   width=380, height=224)
+    if clouds:
+        picture_layout(project, directory, "moderate_cloud_density.png", "Moderate-cloud NDVI and error densities",
+                       width=380, height=155)
+    save_verified(project, directory / "boosting_tuning.qgz", 3 if clouds else 2)
 
 
 def build_matched(directory):
@@ -171,6 +251,50 @@ def build_matched(directory):
     save_verified(project, directory / "matched_annual_comparison.qgz", len(years))
 
 
+def build_original_cloud_mask(directory):
+    report = json.loads((directory / "run.json").read_text(encoding="utf-8"))
+    project = QgsProject.instance()
+    project.clear()
+    blend = "hybrid" in report["methods"]
+    project.setTitle("Clayton | NDVI blend and base models" if blend else
+                     "Clayton | Landsat reconstruction with the original cloud mask")
+    project.setFilePathStorage(Qgis.FilePathType.Relative)
+    add_field_boundaries(project, directory)
+    days = project.layerTreeRoot().addGroup("Original cloud footprint by Landsat date")
+    years = {str(year): days.addGroup(str(year)) for year in report["test_years"]}
+    for case in report["cases"]:
+        day = case["date"]
+        folder = directory / "dates" / day
+        group = years[day[:4]].addGroup(f"{day} | {case['cloud_shadow_fraction']:.1%} cloud and shadow")
+        for name, title in (
+            ("original", "Original observed Landsat"),
+            ("paired_original", "Original on identical comparison pixels"),
+            *report["methods"].items(),
+        ):
+            layer = add_raster(project, group, folder / f"{name}_NDVI.tif", title)
+            layer.setRenderer(ndvi_renderer(layer, (-.2, 1)))
+        add_cloud_mask(project, group, folder / "withheld_cloud_shadow.tif")
+        add_score_mask(project, group, folder / "score_mask.tif")
+        status = add_raster(project, group, folder / "comparison_support.tif", "Cloud, shadow and available predictions")
+        status.setRenderer(QgsPalettedRasterRenderer(status.dataProvider(), 1, [
+            QgsPalettedRasterRenderer.Class(int(code), QColor(color), title)
+            for code, (title, color) in report["support_classes"].items()
+        ]))
+        group.setIsMutuallyExclusive(True, 0)
+        group.setExpanded(False)
+        picture_layout(project, folder, "comparison.png", f"{day} | Original cloud footprint",
+                       width=380, height=115)
+    for year in years.values():
+        year.setIsMutuallyExclusive(True, 0)
+        year.setExpanded(False)
+    days.setIsMutuallyExclusive(True, list(years).index("2024") if "2024" in years else 0)
+    project.viewSettings().setDefaultViewExtent(QgsReferencedRectangle(layer.extent(), project.crs()))
+    if blend:
+        picture_layout(project, directory, "rmse_change_by_date.png", "Paired RMSE change by acquisition",
+                       width=340, height=175)
+    save_verified(project, directory / "original_cloud_mask.qgz", len(report["cases"]) + blend)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
@@ -178,4 +302,13 @@ if __name__ == "__main__":
     app = QgsApplication([], True)
     app.initQgis()
     directory = args.directory.resolve()
-    (build_matched if (directory / "comparison.json").is_file() else build)(directory)
+    manifest = directory / "run.json"
+    report = json.loads(manifest.read_text(encoding="utf-8")) if manifest.is_file() else {}
+    if report.get("comparison_type") == "original Landsat cloud footprint":
+        build_original_cloud_mask(directory)
+    elif (directory / "development.json").is_file():
+        build_tuned(directory)
+    elif (directory / "comparison.json").is_file():
+        build_matched(directory)
+    else:
+        build(directory)

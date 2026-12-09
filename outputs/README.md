@@ -1,5 +1,36 @@
 # STAIR output downloads
 
+## Clayton three-date Landsat holdouts December 9
+
+Sign in with the repository account and open the
+[December 9 draft release](https://github.com/mbharath2231/Stair_Project/releases/tag/untagged-b2852f4bf159b4e556c2).
+Verify the ZIPs against `SHA256SUMS.txt` and extract each ZIP into the
+repository root. Keep the GeoTIFFs and QGIS project folders together.
+
+| ZIP | Contents and extraction paths |
+| --- | --- |
+| `clayton-clear-holdouts-and-boosting-tuning.zip` | Three-date 2024 pilot, the original 66-date test, and its boosting tuning run under `outputs/field_validation/clayton_2024_acquisition_holdout/`, `clayton_2005_2026_three_dates_per_year/`, and `clayton_blank_boosting_tuning/` |
+| `clayton-moderate-cloud-holdouts.zip` | Original 66 cloudy acquisitions, withheld red and NIR observations, reconstructed GeoTIFFs, QA and scoring masks, model fits, density curves and QGIS projects in `outputs/field_validation/clayton_2005_2026_moderate_cloud_holdout/` and `clayton_2005_2026_moderate_cloud_holdout_tuned/` |
+| `clayton-original-cloud-mask-and-hybrid-qgis.zip` | Same-footprint NDVI maps, per-date and per-field RMSE, the base and hybrid QGIS projects, and two browser viewers in `outputs/field_validation/clayton_2005_2026_original_cloud_mask/` and `clayton_2005_2026_cloud_mask_hybrid/` |
+| `clayton-holdout-inputs-december-9.zip` | The 2025 and 2026 red and NIR caches under `data/ndvi_inputs/march_october/`, original and supplemental cloud QA, field boundaries and the training provenance manifest under `data/ndvi_inputs/` |
+
+Start with `original_cloud_mask.qgz` in the hybrid folder. Its 66
+date layouts preserve the original cloud footprint and compare
+temporal, ridge, boosting and the blend. The `rmse_by_date.csv`
+gives all individual scores. In the original-cloud-mask folder,
+`visual_review/landsat-rmse-by-date.html` shows per-date and
+per-field RMSE, and `visual_review/landsat-boosting-wins.html` shows
+the 30 dates where boosting had the lowest RMSE. The RMSE chart uses
+the hosted chart runtime.
+
+For offline model refits, also extract the 2005–2024 cache files
+from `clayton-reflectance-input-cache-2005-2025.zip` in the
+[historical handoff](#clayton-historical-imagery-and-validation).
+Extract the December 9 inputs last to use the archived 2025 and 2026
+files for this split. The
+[December 9 study guide](../docs/handoffs/2026-12-09/STAIR_Study_Guide_2026-12-09.docx)
+summarizes the experiments, shared scoring masks, and reproduction steps.
+
 ## STAIR workflow and boosting evidence December 8
 
 These figures, the editable Draw.io diagrams, and the exact evaluation

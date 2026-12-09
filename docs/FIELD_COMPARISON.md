@@ -1,5 +1,68 @@
 # Clayton field comparison, 2025
 
+## Three withheld acquisitions per year from 2005 through 2026
+
+The strict annual comparison holds out exactly three March–October Landsat
+acquisitions in each of 22 years. It removes all 66 dates before building the
+training cases and before selecting temporal observations and spatial
+references. Ridge and neighborhood boosting train on 282 remaining eligible
+acquisitions with blank prediction inputs and 1,462,805 target pixel-dates.
+The reconstruction uses observations on both sides of each target date.
+
+Open `outputs/field_validation/clayton_2005_2026_three_dates_per_year/acquisition_holdout.qgz`.
+The **Which Landsat dates were withheld** layout lists the three dates for
+each year. Each date's **Compare all fields** layout shows the original
+Landsat NDVI, the blank input, temporal, ridge and boosting reconstructions,
+and signed errors at the same locations. The date groups also include
+matched scoring masks, model and fallback flags, and two-band red and
+near-infrared GeoTIFFs.
+
+All five methods share 74,385 scored pixel-dates across the three fields.
+Ridge and temporal have nearly identical pooled RMSE of 0.08206 and
+0.08207. Boosting reaches 0.08269 and has the smallest absolute pooled
+bias of 0.00018. Temporal interpolation has the lowest MAE at 0.05227.
+Global and adaptive correction both use the temporal estimate for wholly
+blank acquisitions. All three 2012 dates use partial Landsat reference.
+See `holdout_dates.csv`, `pooled_date_metrics.csv`, and
+`pooled_model_metrics.csv` for exact dates, scores, and coverage.
+
+For a rerun, extract the historical Landsat cache and December 6 field
+validation inputs from the [output index](../outputs/README.md). Run with
+the project Python, then build the project with QGIS Python.
+
+```sh
+python scripts/run_annual_acquisition_holdout.py --exact-three --fields data/ndvi_inputs/field_boundaries_2025/candidate_fields.gpkg --output outputs/field_validation/clayton_three_dates_rerun
+python scripts/build_acquisition_holdout_qgis.py outputs/field_validation/clayton_three_dates_rerun
+```
+
+### Tune neighborhood boosting for blank acquisitions
+
+Run `python scripts/tune_blank_boosting.py` after completing the strict
+annual holdout. Model selection tests four tree configurations and four
+correction weights on three development dates each in 2010, 2017, 2021,
+and 2025. Each fold fits only on earlier years and uses at most 1,200
+training pixels per acquisition. The 66 final comparison dates are
+excluded from all development fitting, development scoring, and
+predictor inputs. The selected model is refit using the full original
+eligible training pool.
+
+Development RMSE selected 60 trees per band, at most nine leaves,
+a minimum of 240 samples per leaf, L2 regularization of 8, and a
+0.75 correction weight. On the same 74,385 withheld pixel-dates,
+boosting RMSE improved from 0.08269 to 0.08196 and MAE from 0.05476
+to 0.05334. The 95% paired year-block interval for tuned minus original
+boosting RMSE was −0.00328 to +0.00138. Temporal interpolation retained
+the lowest MAE at 0.05227.
+
+Results are in `outputs/field_validation/clayton_blank_boosting_tuning/`.
+Open `comparison_summary.png` for pooled and paired results and
+`error_change_examples.png` for observed, current and tuned maps at the
+largest and smallest gains among well-supported dates. Blue on the
+change layer means tuning reduced absolute error. The QGIS builder
+opens this folder with the same command structure as the annual holdout
+and writes `boosting_tuning.qgz`. The development and test CSVs record
+the full scores.
+
 ## Current review uses larger apparent whole fields
 
 After reviewing the small interior squares, the user requested larger
@@ -147,3 +210,116 @@ The yearly crop classifications come from
 through the [Earth Engine catalog](https://developers.google.com/earth-engine/datasets/catalog/USDA_NASS_CDL).
 A yearly label does not establish which crop is present on every date
 or determine planting and harvest dates.
+
+## Three cloudy Landsat holdouts per year
+
+The [moderate-cloud QGIS review](../outputs/field_validation/clayton_2005_2026_moderate_cloud_holdout/acquisition_holdout.qgz)
+contains 66 whole-acquisition reconstructions, three from March to
+October in each year from 2005 to 2026. The selection uses original
+Landsat QA flags and counts cloud and shadow over the entire Clayton
+chip. The moderate range is 20–60%. Of the 66 dates, 61 meet that
+definition. The 2005 and 2006 selections each include two lighter
+dates. The 2020 selection includes one 60.2% date. The calendar and
+date CSV identify these exceptions.
+
+All 66 dates are excluded jointly from training and reconstruction
+inputs. The ridge and neighborhood boosting fits use 348 eligible
+training acquisitions and 1,863,168 training pixel-dates. Thirty of the
+held-out dates appear in the older training manifest through 2024.
+The entire cohort was barred from the new training pools. The target
+image is blank at reconstruction time. The QA-clear part of the
+original contributes the reference on a common scoring mask across
+all methods. The original cloud and shadow layer supports a separate
+coverage check. Compare the observed and reconstructed NDVI layers
+on the shared color scale in QGIS. In Project → Layouts, open a
+date-specific sheet to see the original, blank target, reconstructions,
+and signed error. Red and near-infrared reflectance are also exported.
+
+On 47,918 shared field pixel-dates in the moderate range, temporal
+interpolation has RMSE 0.10131 and MAE 0.06640. Linear ridge has RMSE
+0.10002 and MAE 0.06580. Neighborhood boosting has RMSE 0.10176 and
+MAE 0.06823. Global and adaptive STAIR estimates coincide with the
+temporal estimate because a blank target supplies no clear cells to
+estimate the spatial correction. These are retrospective Landsat
+reconstruction scores inside three Clayton field footprints.
+
+The [model comparison in QGIS](../outputs/field_validation/clayton_2005_2026_moderate_cloud_holdout_tuned/boosting_tuning.qgz)
+includes paired error maps and smooth probability density curves.
+Forward development folds in 2010, 2017, 2021 and 2025 used other
+blanked Landsat targets and selected the existing boosting settings.
+The moderate-cloud evaluation gives tuned boosting the same pooled
+scores to the reported precision. The year-block bootstrap 95%
+interval for boosting minus ridge RMSE is approximately −0.0031 to
++0.0076. Ridge leads on the pooled scores. Individual dates can
+favor either method. Compare June 6, 2017 with July 19, 2018 in the
+paired error map layout.
+
+Each method reconstructed 15,846 of the 16,774 field pixel-dates
+flagged as cloud or shadow in the moderate cohort, or 94.5%. This
+measures available predictions under actual clouds. Same-day Landsat
+NDVI beneath those clouds is unobserved. The coverage table is
+`original_cloud_coverage.csv` in the tuning output folder.
+
+For a fresh run, use the existing Landsat cache and Landsat QA archive.
+Supplement QA with `scripts/collect_cloud_holdout_qa.py --already-cached
+data/ndvi_inputs/cloud_holdout_qa --output data/ndvi_inputs/moderate_cloud_supplemental_qa
+--fields data/ndvi_inputs/field_boundaries_2025/candidate_fields.gpkg --years
+2005 2006 2007 2009 2010 2012 2014 2016 2018 2019 2020 2021 2023`.
+Run `scripts/run_annual_acquisition_holdout.py --moderate-cloud
+--supplemental-qa data/ndvi_inputs/moderate_cloud_supplemental_qa
+--fields data/ndvi_inputs/field_boundaries_2025/candidate_fields.gpkg`.
+Run `scripts/build_acquisition_holdout_qgis.py` with the output folder
+in a QGIS Python environment. The run manifest records the source
+Landsat archive hashes, held-out dates and independent references.
+Run `scripts/tune_blank_boosting.py --baseline <holdout-directory>
+--output <tuning-directory>` to reproduce the tuning comparison.
+Use the QGIS builder on the tuning directory to generate its project.
+
+## Preserve the original Landsat cloud footprint
+
+Open the [original-cloud-mask QGIS project](../outputs/field_validation/clayton_2005_2026_original_cloud_mask/original_cloud_mask.qgz).
+Every acquisition has the original QA-clear NDVI, the original and
+three reconstructions on identical comparison pixels, and the
+unchanged cloud and shadow footprint. Cloud and shadow stay NoData
+in every NDVI reconstruction in this review. The comparison support
+layer separately marks visible pixels where a prediction is missing.
+Layouts show the original and three reconstructions side by side
+with NDVI RMSE in the three study fields.
+
+The mask is applied to existing predictions after inference. The
+original observation remains withheld from training and prediction.
+NDVI RMSE is recomputed on QA-clear field pixels where all predictions
+are available, which is the same scoring support as the preceding
+test. Use `rmse_pooled.csv`, `rmse_by_date.csv`, and
+`rmse_by_field_and_date.csv` for scores. The `mask_coverage.csv`
+counts use the classes in the manifest and QGIS layer.
+
+Reproduce the export with `scripts/review_cloud_mask_holdout.py`
+and point `scripts/build_acquisition_holdout_qgis.py` at the output.
+The export preserves the existing whole-acquisition split and records
+the source manifest checksum.
+
+## Blend ridge and neighborhood boosting
+
+The [NDVI blend review](../outputs/field_validation/clayton_2005_2026_cloud_mask_hybrid/original_cloud_mask.qgz)
+compares the base models and the blend on the same QA-clear Landsat
+pixels for all 66 acquisitions. The output keeps the original cloud
+footprint. Each date has a comparison layout. The paired RMSE change
+layout and `rmse_by_date.csv` show individual acquisition results.
+
+Run `scripts/evaluate_landsat_blend.py` followed by
+`scripts/build_acquisition_holdout_qgis.py` on its output. The
+calibrator uses 24 separate development acquisitions in eight years.
+Each development base fit uses earlier years, with all 66 outer test
+dates excluded throughout. Calibration constrains the weights to
+be nonnegative and sum to one. The final blend uses 22.04% ridge
+and 77.96% boosting NDVI. The two- and three-method candidates and
+their development scores are recorded in `calibration.json`.
+
+On the 66 held-out acquisitions, the blend has lower individual RMSE
+than boosting on 34 dates, higher RMSE on 25, and ties on seven.
+Mean paired RMSE change is −0.00105 versus boosting, with a year-block
+bootstrap interval of approximately −0.00182 to −0.00035. The mean
+change versus ridge is +0.00011. This comparison reuses the Clayton
+benchmark that motivated the blend. A fresh test area or season would
+measure how well its weights transfer.

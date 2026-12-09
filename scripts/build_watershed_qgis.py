@@ -38,12 +38,13 @@ STAGES = {
 }
 
 
-def diverging(layer, limit):
+def diverging(layer, limit, *, positive_blue=False):
     ramp = QgsColorRampShader(-limit, limit)
     ramp.setColorRampType(Qgis.ShaderInterpolationMethod.Linear)
+    ends = ("#b64425", "#244da3") if positive_blue else ("#244da3", "#b64425")
     ramp.setColorRampItemList([
         QgsColorRampShader.ColorRampItem(value, QColor(color))
-        for value, color in [(-limit, "#244da3"), (0, "#f8f8f8"), (limit, "#b64425")]
+        for value, color in zip((-limit, 0, limit), (ends[0], "#f8f8f8", ends[1]), strict=True)
     ])
     shader = QgsRasterShader(-limit, limit)
     shader.setRasterShaderFunction(ramp)
