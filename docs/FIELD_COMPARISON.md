@@ -323,3 +323,168 @@ bootstrap interval of approximately −0.00182 to −0.00035. The mean
 change versus ridge is +0.00011. This comparison reuses the Clayton
 benchmark that motivated the blend. A fresh test area or season would
 measure how well its weights transfer.
+
+## Replay measured cloud footprints on clear Landsat
+
+The [cloud-replay QGIS project](../outputs/field_validation/clayton_cloud_replay_modis/cloud_replay_modis.qgz)
+tests whether Landsat reconstruction is accurate inside cloud-shaped
+gaps. It transfers three measured Landsat cloud and shadow footprints
+from 2010-08-13, 2009-10-21 and 2016-07-12 to later Landsat acquisitions
+with observed NDVI throughout the three study fields. The target
+Landsat acquisition is entirely withheld. The masks define the scored
+pixels. The per-acquisition comparison uses the union of all three
+footprints and counts each pixel once. Individual-mask scores are
+available in `rmse_by_footprint.csv`.
+
+Ridge and boosting were refit on 2005–2020 observations. The baseline
+retains the previous 22.04% ridge and 77.96% boosting weights. Ten
+development acquisitions from 2021–2023 selected the MODIS adjustment
+before scoring 12 withheld acquisitions from 2024–2026. The target
+selection excludes the previous December 9 benchmark and calibration
+dates and uses quality flags and season dates alone. No withheld
+Landsat enters the temporal inputs or Landsat–MODIS anchor pairs.
+
+On development, the chosen formulation gave 75% weight to the
+Landsat–MODIS fusion NDVI estimate and 25% to the existing Landsat
+blend on supported pixels. Other pixels retain the Landsat blend.
+Within the replay masks, 6,044 of 12,623 scored field pixel-dates had
+MODIS support. The adjusted model lowered individual RMSE on five
+acquisitions, raised it on four and tied on three without usable MODIS.
+Mean per-acquisition RMSE changed from 0.06759 to 0.06540. Removing
+2025-07-22, the largest gain, changes the mean paired result to a
+0.00014 increase. This pilot measures reconstruction on one chip
+with known observations under transplanted cloud footprints.
+
+Run `scripts/evaluate_cloud_replay_modis.py` with the December 9
+holdout, tuning and blend outputs and the observation caches in place.
+Run `scripts/build_acquisition_holdout_qgis.py` on the new output
+directory. The QGIS project includes the original QA footprints, maps
+for each target, matched scoring masks and a per-date RMSE plot.
+The manifest records date exclusions, inputs and the locked calibration.
+
+## Whole-chip reconstruction with clear Landsat references
+
+The [clear-chip QGIS project](../outputs/field_validation/clayton_2005_2026_clear_chip_holdout/clear_chip_holdout.qgz)
+compares temporal interpolation, ridge, neighborhood boosting and a
+calibrated NDVI blend for three jointly withheld Landsat acquisitions
+per year, 2005–2026. The observations of all 66 target dates were
+excluded before the base fits used 280 eligible training acquisitions.
+The blend used separate forward development folds to choose weights.
+Every reconstructed layer displays its full available 30 m estimate.
+
+Date selection prioritizes shared reconstruction support so all three
+annual cases can be scored, then prioritizes fully observed Landsat
+chips and observed pixel count. The original archive supplies 56
+fully observed selected references. On 29 dates, all four methods
+also cover the full chip. The other acquisitions remain in the
+QGIS project with their observed and matched pixel counts. The 2012
+reference coverage is partial on all three dates.
+
+On the 29 complete chips, neighborhood boosting has the lowest
+whole-chip RMSE on nine dates, ridge and temporal interpolation on
+six each, and the calibrated blend on five. Three dates tie. The
+largest boosting advantage is 2025-09-08, with RMSE 0.06645 compared
+with 0.07484 for the runner-up. Individual scores are in
+`rmse_by_date.csv`. The full-chip shortlist is
+`boosting_complete_chip_wins.csv`. The broader table
+`boosting_wins.csv` also includes wins with partial support.
+
+Run `scripts/run_clear_chip_holdout.py` with the March–October
+Landsat caches. Run `scripts/build_acquisition_holdout_qgis.py`
+on the output folder to build the QGIS project. The `score_mask.tif`
+in each date folder identifies the pixels shared by all methods.
+
+## Recover gaps on the same 66 Landsat holdouts
+
+The [completed QGIS project](../outputs/field_validation/clayton_2005_2026_completed_holdout/completed_holdout.qgz)
+uses the same three holdout dates per year and unchanged base-model
+predictions wherever they were available. Thirty dates originally
+had complete predictions. One of these lacked a complete Landsat
+reference, leaving 29 full-chip comparisons.
+
+The original interpolation required a clear Landsat pixel both
+before and after the target within 32 days per side. Of 127,602
+pixel-dates with incomplete prediction coverage, 68,517 lacked
+the earlier bracket, 44,038 lacked the later bracket, 15,040 lacked
+both, and seven had two-sided reflectance with invalid NDVI.
+
+Recovery applied the following hierarchy using observations outside
+the fixed test set. It first tries NDVI-valid red and NIR on both
+sides within 32 days, then within 64 days. Remaining pixels take a
+one-sided measurement within 32 or 64 days, followed by the nearest
+valid measurement in the same annual cache. The final level covers
+1,848 estimates and can use observations up to 224 days away.
+The per-date cause, source and age GeoTIFFs show where each step
+was needed.
+
+All 66 predictions now cover the full chip. Another 111,431 pixels
+can be checked against the original Landsat. Ten dates retain gaps in
+their Landsat reference, so their full prediction footprint cannot
+be scored. The completed benchmark preserves the original scoring
+subset and reports separate RMSE on the newly scoreable pixels.
+See `coverage_by_date.csv` and `rmse_by_date.csv`.
+
+Run `scripts/complete_clear_chip_holdout.py` with the original
+clear-chip experiment and its matching Landsat cache. Build the
+completed QGIS project with `scripts/build_acquisition_holdout_qgis.py`.
+
+## Direct NDVI boosting and evidence for the paper
+
+The existing neighborhood booster learns corrections to red and NIR
+reflectance. The new model learns the error in the ridge NDVI
+estimate directly. The ridge estimate for each training season is
+computed using fits from the other training seasons so the residual
+labels reflect out-of-season errors. Both NDVI variants use the same
+tree settings and compare the six basic spectral and season features
+plus ridge NDVI, with or without the 5 × 5 and 11 × 11 neighborhood
+statistics. Forward development acquisitions select each variant's
+correction weight. The ablation compares these two tuned variants.
+
+The [historical comparison](../outputs/field_validation/clayton_ndvi_neighborhood_boosting/ndvi_boosting_holdout.qgz)
+retains the 66 fixed Clayton acquisitions and exactly the original
+matching mask on each 30 m scene. Mean per-date RMSE was 0.08072 for
+reflectance boosting and 0.08005 for direct NDVI neighborhood boosting.
+The paired change was −0.00067 with a year-block interval of −0.00242
+to +0.00114. Direct NDVI boosting had lower RMSE on 28 dates, higher
+RMSE on 17 and tied on 21. It had a higher mean RMSE than the NDVI
+model without neighborhood features on this cohort, and lower mean
+adjacent-pixel gradient RMSE. These measures capture different aspects
+of the prediction.
+
+The [later-date check](../outputs/field_validation/clayton_ndvi_boosting_forward_check/rmse_by_date.csv)
+fits models on 2005–2020 inputs, selects correction weights using
+2021–2023 development acquisitions and scores 11 separate 2024–2026
+acquisitions outside the recent Clayton benchmark lists. Both models
+may use retained same-year temporal neighbors during reconstruction.
+Mean per-date RMSE was 0.07971 for reflectance boosting and 0.07980
+for direct NDVI neighborhood boosting. The direct model had lower
+RMSE on four dates, higher RMSE on six and tied on one. Direct NDVI
+boosting with neighborhoods had lower mean RMSE than its no-context
+counterpart on the later-date split. The two comparisons support
+continued testing and currently give mixed evidence about an accuracy
+advantage.
+
+### Evidence to establish beyond Clayton
+
+1. Freeze the estimator and its correction weights before testing
+   geographically separate agricultural sites. Keep whole dates and
+   sites together in the split. Use paired per-date RMSE on identical
+   observations and uncertainty intervals based on date and site
+   blocks. [Roberts et al., structured cross-validation](https://doi.org/10.1111/ecog.02881)
+2. Compare the original reflectance booster, the direct NDVI booster,
+   a reflectance residual model with the same ridge anchor, and the
+   no-neighborhood NDVI variant to isolate the training target,
+   anchoring, and neighborhood contributions. Test a new correction
+   that uses time to reference and bracket ages as predictors before
+   setting its weights on a development block.
+3. Evaluate wholly missing acquisitions and replayed clouds with
+   known observations inside the hidden footprint. Report NDVI
+   RMSE, MAE, spatial gradient error, and coverage by source. For
+   claims about the complete daily Landsat–MODIS workflow, include the
+   original STAIR-style fusion baseline on the same inputs. [Luo et al., STAIR](https://doi.org/10.1016/j.rse.2018.04.042)
+
+Run `scripts/evaluate_ndvi_boosting.py` followed by
+`scripts/check_ndvi_boosting_transfer.py`. The saved calibration
+manifests record the training, development, and test dates and weights.
+The QGIS builder opens the historical experiment with its matched
+comparison layouts and the per-date error-change figure.

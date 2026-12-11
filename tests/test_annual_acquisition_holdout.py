@@ -1,5 +1,7 @@
 import numpy as np
 
+from scripts.complete_clear_chip_holdout import recover
+from scripts.evaluate_cloud_replay_modis import add_adjustment
 from scripts.evaluate_landsat_blend import fit_weights
 from scripts.review_cloud_mask_holdout import paired_support, score
 from scripts.run_annual_acquisition_holdout import select_year
@@ -30,6 +32,26 @@ def test_exact_three_retains_complete_dates_and_adds_partial_truth():
     assert sum(case["partial_truth"] for case in cases) == 1
     withheld = {case["date"] for case in cases}
     assert all(case["expected_reference_date"] not in withheld for case in cases)
+
+
+def test_clear_chip_selection_uses_three_scoreable_references_when_possible():
+    fields = {"chip": np.ones((2, 3), dtype=bool)}
+    clear = np.full((2, 2, 3), .2)
+    partial = clear.copy()
+    partial[:, :, 0] = np.nan
+    images = {
+        "2020-04-01": clear,
+        "2020-04-09": clear,
+        "2020-04-17": partial,
+        "2020-04-25": clear,
+        "2020-05-03": partial,
+    }
+
+    cases, audit = select_year(images, 2020, fields, set(), exact_three=True, prefer_complete_chip=True)
+
+    assert audit["complete_field_truth_candidates"] == 3
+    assert [case["date"] for case in cases] == ["2020-04-09", "2020-04-17", "2020-04-25"]
+    assert all(case["two_sided_truth_pixels"]["chip"] > 0 for case in cases)
 
 
 def test_cloud_cohort_fills_triplet_without_counting_clear_mosaic_overlap():
@@ -79,3 +101,26 @@ def test_ndvi_blend_weights_are_convex_and_balance_acquisitions():
     np.testing.assert_allclose(weights, [0, .35, .65], atol=1e-7)
     assert np.all(weights >= 0)
     assert weights.sum() == 1
+
+
+def test_modis_adjustment_preserves_the_baseline_where_the_coarse_signal_is_missing():
+    landsat = np.array([.60, .45, np.nan, .98])
+    adjustment = np.array([.20, np.nan, .25, .20])
+    got = add_adjustment(landsat, adjustment, .75)
+
+    np.testing.assert_allclose(got, [.75, .45, np.nan, 1.], equal_nan=True)
+
+
+def test_gap_recovery_uses_ranked_landsat_sources_and_skips_the_target_itself():
+    dates = ["2020-03-01", "2020-05-15", "2020-06-20", "2020-07-01", "2020-07-16", "2020-08-15"]
+    bands = np.full((len(dates), 2, 1, 7), np.nan)
+    for index, pixels in enumerate(([4], [1], [0, 1, 2], [6], [0], [1, 3])):
+        for pixel in pixels:
+            bands[index, :, 0, pixel] = [.4, .1]
+    missing = np.array([[True, True, True, True, True, False, True]])
+
+    prediction, origin, ages = recover(bands, dates, "2020-07-01", missing)
+
+    np.testing.assert_array_equal(origin, [[1, 2, 3, 4, 5, 0, 6]])
+    np.testing.assert_allclose(prediction, [[.6, .6, .6, .6, .6, np.nan, np.nan]], equal_nan=True)
+    np.testing.assert_allclose(ages, [[15, 45, 11, 45, 122, np.nan, np.nan]], equal_nan=True)

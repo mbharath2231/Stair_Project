@@ -66,7 +66,7 @@ def bits(mask):
     return int.from_bytes(np.packbits(mask).tobytes(), "big")
 
 
-def select_year(images, year, masks, original_dates, *, exact_three=False):
+def select_year(images, year, masks, original_dates, *, exact_three=False, prefer_complete_chip=False):
     """Choose a joint set for one year, checking support after removing every candidate in the set."""
     days = list(images)
     ordinals = [date.fromisoformat(day).toordinal() for day in days]
@@ -136,15 +136,27 @@ def select_year(images, year, masks, original_dates, *, exact_three=False):
         n = len(assessments)
         min_truth = min(v / size for a in assessments for v, size in zip(a["truth_field_pixels"].values(), field_sizes))
         season_bins = len({(date.fromisoformat(a["date"]).month - 3) // 3 for a in assessments})
-        return (
+        ranking = (
             refs == n and min_support >= .90, min_support >= .50, n, refs,
             sum(a["original_training_target"] for a in assessments),
             sum(a["source_chip_valid_fraction"] == 1 for a in assessments) if not partial else min_truth,
             season_bins, min_support, min_truth,
             sum(a["source_chip_valid_fraction"] for a in assessments),
         )
+        if prefer_complete_chip:
+            observed = sum(sum(a["truth_field_pixels"].values()) for a in assessments)
+            complete = sum(sum(a["two_sided_truth_pixels"].values()) == sum(field_sizes) for a in assessments)
+            scorable = sum(any(a["two_sided_truth_pixels"].values()) for a in assessments)
+            full_observed = sum(not a["partial_truth"] for a in assessments)
+            ranking = (scorable, full_observed, observed, complete, min_support) + ranking
+        return ranking
 
-    if year == 2024 and set(DEFAULT_DATES) <= set(pool):
+    if prefer_complete_chip:
+        selected = max((assess(days) for days in combinations(pool, minimum)), key=rank)
+        if any(not any(case["two_sided_truth_pixels"].values()) for case in selected) and pool == full:
+            selected = max((assess(days) for days in combinations(candidates, minimum)), key=rank)
+        partial = any(case["partial_truth"] for case in selected)
+    elif year == 2024 and set(DEFAULT_DATES) <= set(pool):
         selected = assess(DEFAULT_DATES)
     elif exact_three:
         required = full if partial else []

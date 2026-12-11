@@ -47,6 +47,11 @@ def development_errors(cache, report, masks, workers):
     ridge, x, y, w, history = collect_training(cache, held_out, years=years, blank_target=True)
     if history != report["training_audit"] or list(ridge.training_dates) != report["training_dates"]:
         raise ValueError("Development examples do not match the original training audit")
+    return forward_development(cache, held_out, masks, x, y, w, history, workers)
+
+
+def forward_development(cache, held_out, masks, x, y, w, history, workers):
+    """Use earlier-year base fits to score dates outside the joint test set."""
     blocks = date_blocks(history)
     results, folds = {}, {}
     for year in DEVELOPMENT_YEARS:
@@ -61,18 +66,24 @@ def development_errors(cache, report, masks, workers):
         folded = score_development(boosting, cases)
         cursor = 0
         by_date = {}
+        unsupported = []
         for day, observed, temporal, linear, *_ in cases:
             n = len(observed)
             if n == 0:
-                raise ValueError(f"No common development pixels on {day}")
+                unsupported.append(day)
+                continue
             by_date[day] = np.column_stack((temporal - observed, linear - observed, folded[cursor:cursor + n]))
             cursor += n
         if cursor != len(folded):
             raise ValueError(f"Development predictions do not cover the recorded pixels in {year}")
+        if not by_date:
+            raise ValueError(f"No common development pixels in {year}")
         results[year] = by_date
         folds[year] = {"training_dates": dates, "training_pixel_dates": end,
                        "development_dates": {day: len(values) for day, values in by_date.items()}}
-        print(f"Development {year}: {len(cases)} acquisitions and {cursor:,} matched field pixels", flush=True)
+        if unsupported:
+            folds[year]["no_common_prediction_dates"] = unsupported
+        print(f"Development {year}: {len(by_date)} acquisitions and {cursor:,} matched field pixels", flush=True)
     return results, folds
 
 

@@ -48,14 +48,22 @@ def add_score_mask(project, group, path):
     ]))
 
 
-def add_cloud_mask(project, group, path):
+def add_cloud_mask(project, group, path, title="Original QA cloud and shadow"):
     if path.is_file():
-        layer = add_raster(project, group, path, "Original QA cloud and shadow")
+        layer = add_raster(project, group, path, title)
         layer.setRenderer(QgsPalettedRasterRenderer(layer.dataProvider(), 1, [
             QgsPalettedRasterRenderer.Class(0, QColor("transparent"), "Other"),
             QgsPalettedRasterRenderer.Class(1, QColor("#eb9d3e"), "Cloud"),
             QgsPalettedRasterRenderer.Class(2, QColor("#906ab9"), "Shadow"),
         ]))
+
+
+def add_status_raster(project, group, path, title, classes):
+    layer = add_raster(project, group, path, title)
+    layer.setRenderer(QgsPalettedRasterRenderer(layer.dataProvider(), 1, [
+        QgsPalettedRasterRenderer.Class(int(code), QColor(color), label)
+        for code, (label, color) in classes.items()
+    ]))
 
 
 def save_verified(project, target, expected_layouts):
@@ -256,33 +264,60 @@ def build_original_cloud_mask(directory):
     project = QgsProject.instance()
     project.clear()
     blend = "hybrid" in report["methods"]
-    project.setTitle("Clayton | NDVI blend and base models" if blend else
+    replay = report["comparison_type"] == "cloud footprint replay"
+    recovered = report["comparison_type"] == "gap recovery clear chip"
+    ndvi_boosting = report["comparison_type"] == "ndvi residual boosting"
+    clear = report["comparison_type"] == "clear chip annual holdout" or recovered or ndvi_boosting
+    titles = {"gap recovery clear chip": "Clayton | Completed Landsat holdouts",
+              "clear chip annual holdout": "Clayton | Cloud-free Landsat holdouts",
+              "ndvi residual boosting": "Clayton | Direct NDVI boosting benchmark",
+              "cloud footprint replay": "Clayton | Cloud footprint replay and MODIS comparison"}
+    default_title = ("Clayton | NDVI blend and base models" if blend else
                      "Clayton | Landsat reconstruction with the original cloud mask")
+    title = titles.get(report["comparison_type"], default_title)
+    project.setTitle(title)
     project.setFilePathStorage(Qgis.FilePathType.Relative)
     add_field_boundaries(project, directory)
-    days = project.layerTreeRoot().addGroup("Original cloud footprint by Landsat date")
+    days = project.layerTreeRoot().addGroup("Withheld Landsat acquisitions" if clear or replay else
+                                           "Original cloud footprint by Landsat date")
     years = {str(year): days.addGroup(str(year)) for year in report["test_years"]}
+    recovery_layouts = 0
     for case in report["cases"]:
         day = case["date"]
         folder = directory / "dates" / day
-        group = years[day[:4]].addGroup(f"{day} | {case['cloud_shadow_fraction']:.1%} cloud and shadow")
+        if clear:
+            title = f"{day} | {case['matched_pixels'] / case['chip_pixels']:.1%} of chip scored"
+        else:
+            title = day if replay else f"{day} | {case['cloud_shadow_fraction']:.1%} cloud and shadow"
+        group = years[day[:4]].addGroup(title)
         for name, title in (
             ("original", "Original observed Landsat"),
-            ("paired_original", "Original on identical comparison pixels"),
+            ("paired_original", "Observed NDVI in replay footprint" if replay else "Original on identical comparison pixels"),
             *report["methods"].items(),
         ):
             layer = add_raster(project, group, folder / f"{name}_NDVI.tif", title)
             layer.setRenderer(ndvi_renderer(layer, (-.2, 1)))
-        add_cloud_mask(project, group, folder / "withheld_cloud_shadow.tif")
+        if replay:
+            add_cloud_mask(project, group, folder / "withheld_cloud_shadow.tif", "Union of three replayed QA footprints")
+        else:
+            add_cloud_mask(project, group, folder / "withheld_cloud_shadow.tif")
         add_score_mask(project, group, folder / "score_mask.tif")
-        status = add_raster(project, group, folder / "comparison_support.tif", "Cloud, shadow and available predictions")
-        status.setRenderer(QgsPalettedRasterRenderer(status.dataProvider(), 1, [
-            QgsPalettedRasterRenderer.Class(int(code), QColor(color), title)
-            for code, (title, color) in report["support_classes"].items()
-        ]))
+        status_label = "Matched observations and estimates" if clear else "Cloud, shadow and available predictions"
+        add_status_raster(project, group, folder / "comparison_support.tif", status_label, report["support_classes"])
+        if recovered and (folder / "gap_recovery.png").is_file():
+            before = add_raster(project, group, folder / "before_boosting_NDVI.tif", "Neighborhood boosting before recovery")
+            before.setRenderer(ndvi_renderer(before, (-.2, 1)))
+            add_status_raster(project, group, folder / "gap_cause.tif", "Cause of original prediction gaps",
+                              report["gap_causes"])
+            add_status_raster(project, group, folder / "gap_source.tif", "Source of recovered pixels", report["gap_sources"])
+            add_raster(project, group, folder / "recovery_age_days.tif", "Oldest recovery observation age in days")
+            picture_layout(project, folder, "gap_recovery.png", f"{day} | Before and after gap recovery",
+                           width=340, height=135)
+            recovery_layouts += 1
         group.setIsMutuallyExclusive(True, 0)
         group.setExpanded(False)
-        picture_layout(project, folder, "comparison.png", f"{day} | Original cloud footprint",
+        layout = "Whole-chip reconstruction" if clear else ("Cloud replay" if replay else "Original cloud footprint")
+        picture_layout(project, folder, "comparison.png", f"{day} | {layout}",
                        width=380, height=115)
     for year in years.values():
         year.setIsMutuallyExclusive(True, 0)
@@ -292,7 +327,24 @@ def build_original_cloud_mask(directory):
     if blend:
         picture_layout(project, directory, "rmse_change_by_date.png", "Paired RMSE change by acquisition",
                        width=340, height=175)
-    save_verified(project, directory / "original_cloud_mask.qgz", len(report["cases"]) + blend)
+    if ndvi_boosting:
+        picture_layout(project, directory, "paired_date_rmse.png", "Paired change in individual NDVI RMSE",
+                       width=340, height=183)
+    if replay:
+        donor_layers = project.layerTreeRoot().addGroup("Original Landsat QA masks used for replay")
+        for donor in report["donors"]:
+            day = donor["source_date"]
+            label = f"{day} | {donor['field_cloud_shadow_fraction']:.1%} of field pixels"
+            add_cloud_mask(project, donor_layers, directory / "donors" / f"{day}.tif", label)
+        donor_layers.setItemVisibilityChecked(False)
+        donor_layers.setExpanded(False)
+        picture_layout(project, directory, "rmse_by_date.png", "MODIS and Landsat per-date RMSE",
+                       width=340, height=175)
+    names = {"gap recovery clear chip": "completed_holdout.qgz", "clear chip annual holdout": "clear_chip_holdout.qgz",
+             "ndvi residual boosting": "ndvi_boosting_holdout.qgz",
+             "cloud footprint replay": "cloud_replay_modis.qgz"}
+    name = names.get(report["comparison_type"], "original_cloud_mask.qgz")
+    save_verified(project, directory / name, len(report["cases"]) + blend + replay + recovery_layouts + ndvi_boosting)
 
 
 if __name__ == "__main__":
@@ -304,7 +356,8 @@ if __name__ == "__main__":
     directory = args.directory.resolve()
     manifest = directory / "run.json"
     report = json.loads(manifest.read_text(encoding="utf-8")) if manifest.is_file() else {}
-    if report.get("comparison_type") == "original Landsat cloud footprint":
+    if report.get("comparison_type") in ("original Landsat cloud footprint", "cloud footprint replay",
+                                         "clear chip annual holdout", "gap recovery clear chip", "ndvi residual boosting"):
         build_original_cloud_mask(directory)
     elif (directory / "development.json").is_file():
         build_tuned(directory)

@@ -2,6 +2,8 @@ import numpy as np
 import pytest
 
 from scripts.compare_nonlinear_spatial import development_splits
+from stair.history_model import REFLECTANCE_SCALES
+from stair.ndvi_boosting import ridge_training_targets
 from stair.nonlinear_spatial import NonlinearCorrection, design
 
 
@@ -41,3 +43,14 @@ def test_correction_weight_scales_only_the_learned_reflectance_residual():
     tuned = NonlinearCorrection("spatial_boosting", estimator, correction_weight=.75)
     np.testing.assert_allclose(full.predict_rows(inputs, baseline), baseline + [.1, -.05])
     np.testing.assert_allclose(tuned.predict_rows(inputs, baseline), baseline + [.075, -.0375])
+
+
+def test_ndvi_residual_training_anchors_hold_out_the_label_season():
+    features = np.zeros((4, 6))
+    features[:, :2] = np.array([.4, .1]) / REFLECTANCE_SCALES[:2]
+    residual = np.array([[.1, 0], [.1, 0], [-.1, 0], [-.1, 0]])
+
+    anchor, observed = ridge_training_targets(features, residual, np.full(4, .5), [2, 2])
+
+    np.testing.assert_allclose(observed, [2 / 3, 2 / 3, .5, .5])
+    np.testing.assert_allclose(anchor, [.5, .5, 2 / 3, 2 / 3])

@@ -1,5 +1,35 @@
 # STAIR output downloads
 
+## Clayton Landsat coverage and NDVI boosting December 11
+
+Sign in with the repository account and open the
+[December 11 draft release](https://github.com/mbharath2231/Stair_Project/releases/tag/untagged-b681daff4f7a8cc71e72).
+Verify the four ZIPs against `SHA256SUMS.txt` and extract them into the
+repository root. The QGIS projects use paths relative to their result
+folders. Keep them with the extracted GeoTIFFs and field boundaries.
+
+| ZIP | Contents and extraction paths |
+| --- | --- |
+| `clayton-cloud-replay-modis.zip` | Original cloud footprints, per-date and per-footprint scores, model fits, and `cloud_replay_modis.qgz` under `outputs/field_validation/clayton_cloud_replay_modis/` |
+| `clayton-clear-chip-holdouts.zip` | All 66 original holdouts, per-date and per-field scores, `clear_chip_holdout.qgz`, and the offline `visual_review/clayton-clear-boosting-wins.html` under `outputs/field_validation/clayton_2005_2026_clear_chip_holdout/` |
+| `clayton-completed-landsat-holdouts.zip` | Gap-recovered maps, source and age rasters, coverage and RMSE tables, and `completed_holdout.qgz` under `outputs/field_validation/clayton_2005_2026_completed_holdout/` |
+| `clayton-ndvi-boosting-validation.zip` | Historical and later-date comparisons, model fits, calibration manifests, and figures under `outputs/field_validation/clayton_ndvi_neighborhood_boosting/` and `outputs/field_validation/clayton_ndvi_boosting_forward_check/`. Open `ndvi_boosting_holdout.qgz` in the historical folder. |
+
+Start with `completed_holdout.qgz` to inspect coverage on all 66 dates
+and the recovery source for each pixel. Open the offline viewer for the
+nine original full-chip dates where boosting had the lowest RMSE.
+The history and later-date CSVs give the paired individual scores for
+the new NDVI model.
+
+The [December 11 study guide](../docs/handoffs/2026-12-11/STAIR_Study_Guide_2026-12-11.docx)
+explains the findings, their limits, and how to resume. For refits,
+extract the observation caches described under the
+[December 9 handoff](#clayton-three-date-landsat-holdouts-december-9).
+Replaying cloud footprints also requires the December 9 holdout, tuning,
+and blend outputs. The
+[field validation notes](../docs/FIELD_COMPARISON.md#replay-measured-cloud-footprints-on-clear-landsat)
+give the entry points for each experiment.
+
 ## Clayton three-date Landsat holdouts December 9
 
 Sign in with the repository account and open the

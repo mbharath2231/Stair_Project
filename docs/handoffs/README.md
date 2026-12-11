@@ -7,6 +7,7 @@ update that day's guide and push it with the code. Use
 
 | Date | Summary | Outputs |
 | --- | --- | --- |
+| 2026-12-11 | [Clayton coverage recovery and NDVI boosting](2026-12-11/STAIR_Study_Guide_2026-12-11.docx) | [QGIS projects, per-date scores, and model fits](../../outputs/README.md#clayton-landsat-coverage-and-ndvi-boosting-december-11) |
 | 2026-12-09 | [Clayton Landsat holdouts and NDVI blend](2026-12-09/STAIR_Study_Guide_2026-12-09.docx) | [QGIS projects, individual scores, viewers and inputs](../../outputs/README.md#clayton-three-date-landsat-holdouts-december-9) |
 | 2026-12-08 | [Unified fusion workflow and boosting evaluation supplement](2026-12-08/STAIR_Fusion_and_Boosting_Supplement_2026-12-08.docx) | [Flowcharts and paired evaluation](../../outputs/README.md#stair-workflow-and-boosting-evidence-december-8) |
 | 2026-12-08 | [Clayton pixel and fixed-field NDVI viewer](2026-12-08/STAIR_Study_Guide_2026-12-08.docx) | [Offline viewer and CSV release](../../outputs/README.md#clayton-ndvi-viewer-december-8) |
