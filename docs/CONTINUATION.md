@@ -5,12 +5,21 @@ entry points, and next validation task.
 
 ## Start with the latest handoff
 
+Follow the [December 23 study guide](handoffs/2026-12-23/STAIR_Study_Guide_2026-12-23.docx)
+and the [manuscript start page](manuscript/README.md). The outline and current
+introduction are in `docs/manuscript/`. For the revised offline Clayton
+viewer and field scores, extract the
+[December 23 viewer archive](../outputs/README.md#manuscript-and-clayton-viewer-december-23)
+into the repository root.
+
+## Reproduce the November 25 deep-learning comparison
+
 Read the [November 25 study guide](handoffs/2026-11-25/STAIR_Study_Guide_2026-11-25.docx)
 and extract the [CNN and LSTM archives](../outputs/README.md#clayton-deep-learning-spatial-validation-november-25)
 into the repository root. Open `spatial_history_cloud.qgz` or
 `spatial_history_stripes.qgz` under
-`outputs/spatial_validation/clayton_recurrent_2005_2025/` for the latest
-maps. Go to **Project → Layouts → NDVI | Selected date comparisons**.
+`outputs/spatial_validation/clayton_recurrent_2005_2025/` for the
+comparison maps. Go to **Project → Layouts → NDVI | Selected date comparisons**.
 For training order, exact commands, and metric definitions, see
 [spatial validation](CLOUD_FILLING_VALIDATION.md#landsat-recurrent-spatial-correction).
 

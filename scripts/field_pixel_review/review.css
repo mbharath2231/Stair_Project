@@ -19,7 +19,6 @@ p { max-width: 74ch; margin: 6px 0; }
 .context { color: var(--green); font-weight: 650; }
 .controls, .links, .map-legend { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 20px; }
 .controls { padding: 0 0 20px; }
-.series-link { padding: 9px 0; }
 label { display: grid; gap: 4px; font-weight: 600; }
 select { background: white; color: var(--text); border: 1px solid #a7b9af; border-radius: 5px; min-height: 42px; padding: 4px 10px; font: inherit; }
 .observed-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(170px, 1fr); gap: 24px; }
@@ -34,18 +33,20 @@ canvas[id$="-map"] { image-rendering: pixelated; cursor: crosshair; aspect-ratio
 .readout { min-height: 2.5em; font-variant-numeric: tabular-nums; }
 .map-legend { align-items: center; margin-bottom: 18px; }
 .map-legend .scale { width: min(100%, 230px); }
-.missing-series { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--grid); }
-.missing-series h2 { font-size: 1.18rem; }
+#fill-status { margin-bottom: 16px; }
 .series-legend { display: flex; flex-wrap: wrap; gap: 5px 20px; padding: 0; margin: 12px 0; list-style: none; font-size: .88rem; }
 .series-legend li { display: flex; align-items: center; gap: 8px; }
 .mark { display: inline-block; width: 10px; height: 10px; }
+.mark.observed { background: var(--green); border-radius: 50%; }
 .mark.adaptive { background: var(--adaptive); border-radius: 50%; }
 .mark.ridge { background: var(--ridge); }
 .mark.boosting { background: var(--boosting); transform: rotate(45deg) scale(.83); }
 .mark.fallback { border: 2px solid var(--muted); border-radius: 50%; }
 .table-scroll { overflow-x: auto; }
 .table-scroll table { width: 100%; }
-.estimate-source { display: block; color: var(--muted); font-size: .82rem; }
+.accuracy-detail { margin-top: 28px; }
+.score { text-align: right; }
+.lowest { font-weight: 700; color: var(--green); }
 .date-button { border: 0; background: transparent; padding: 6px 0; color: var(--green); text-decoration: underline; font: inherit; cursor: pointer; }
 .links { margin-top: 20px; align-items: center; }
 a { color: var(--green); font-weight: 600; }

@@ -1,5 +1,9 @@
 # STAIR: Spatio-Temporal Adaptive Image Restoration & Fusion
 
+For the manuscript and current device handoff, start with the
+[manuscript guide](docs/manuscript/README.md) and
+[December 23 study guide](docs/handoffs/2026-12-23/STAIR_Study_Guide_2026-12-23.docx).
+
 For device migration, current readiness checks, and the staged pipeline plan,
 start with [the current work checkpoint](docs/WORK_STATE.md) and
 [the device continuation guide](docs/CONTINUATION.md).

@@ -8,7 +8,7 @@ const dateSelect = get("date");
 const chart = get("chart");
 const labels = {adaptive: "Adaptive correction", ridge: "Ridge regression", boosting: "Neighborhood boosting"};
 const params = new URLSearchParams(location.search);
-let dateIndices = [];
+const dateIndices = data.dates.map((_, i) => i);
 let field = data.fields.find(({id}) => id === params.get("field")) || data.fields[0];
 let selectedDate;
 
@@ -21,11 +21,15 @@ function makeRow(items) {
 }
 
 function plot() {
-  const series = (fills ? fillSeries : [observedSeries]).map((style) => ({
+  const observed = field.rows.map((row) => row.original_mean_ndvi);
+  const shared = observed.map(Number.isFinite);
+  const series = (fills ? fillSeries : []).map((style) => ({
     ...style,
     values: field.rows.map((row) => row[style.method + "_mean_ndvi"]),
-    fallbacks: fills ? field.rows.map((row) => row[style.method + "_fallback_pixels"] > 0) : null,
+    fallbacks: field.rows.map((row) => row[style.method + "_fallback_pixels"] > 0),
+    sharedObservations: shared,
   }));
+  series.push({...observedSeries, values: observed});
   drawNdviSeries(chart, {
     year: data.year, allDates: data.dates, dates: dateIndices, selectedDate, series, axisTitle: "Mean NDVI",
   });
@@ -37,7 +41,7 @@ function selectDate(index) {
   dateSelect.value = index;
   const links = new URLSearchParams({field: field.id, date: row?.date || ""});
   get("other-view").href = (fills ? "field_observed.html?" : "field_fills.html?") + links;
-  get("pixel-view").href = (fills ? "cloud_fills.html?" : "observed.html?") + links;
+  get("pixel-view").href = (fills && row?.original_missing_pixels ? "cloud_fills.html?" : "observed.html?") + links;
   if (!row) {
     get("readout").textContent = "This field has an observed mean on every acquisition.";
     get("estimates")?.replaceChildren();
@@ -46,7 +50,9 @@ function selectDate(index) {
   }
 
   if (fills) {
-    get("readout").textContent = row.date + " · " + row.original_missing_pixels + " of " + row.field_pixels + " original pixels missing.";
+    get("readout").textContent = row.date + (row.original_missing_pixels
+      ? " · " + row.original_missing_pixels + " of " + row.field_pixels + " original pixels missing."
+      : " · The three methods retain all " + row.field_pixels + " observed pixels.");
     get("estimates").replaceChildren(...fillSeries.map(({method}) => makeRow([
       labels[method], formatMean(row[method + "_mean_ndvi"]),
       row[method + "_valid_pixels"] + "/" + row.field_pixels,
@@ -65,20 +71,24 @@ function selectDate(index) {
 
 function changeField(id, preferredDate) {
   field = data.fields.find((item) => item.id === id);
-  const gapDates = field.rows.flatMap((row, i) => row.original_missing_pixels ? [i] : []);
-  dateIndices = fills ? gapDates : field.rows.map((_, i) => i);
-  const coverage = (fills ? gapDates.length : field.rows.length - gapDates.length) + " of " + field.rows.length;
-  get("series-summary").textContent = field.id + " · " + field.rows[0].field_pixels + " field pixels · " + coverage
-    + (fills ? " acquisitions have gaps." : " acquisitions have complete observations.");
+  const complete = field.rows.filter((row) => Number.isFinite(row.original_mean_ndvi)).length;
+  const coverage = complete + " of " + field.rows.length;
+  get("series-summary").textContent = field.id + " · " + field.rows[0].field_pixels
+    + " field pixels · " + coverage + " acquisitions have complete observations.";
+  if (fills) {
+    const accuracy = get("accuracy-view");
+    accuracy.hidden = !data.holdouts?.[field.id]?.case_rows.length;
+    accuracy.href = "field_accuracy.html?" + new URLSearchParams({field: id});
+  }
   dateSelect.replaceChildren(...dateIndices.map((i) => new Option(field.rows[i].date, i)));
   dateSelect.disabled = !dateIndices.length;
 
   get("acquisitions").replaceChildren(...dateIndices.map((i) => {
     const row = field.rows[i];
-    const values = fills ? fillSeries.map(({method}) => formatMean(row[method + "_mean_ndvi"])) : [
-      formatMean(row.original_mean_ndvi), row.original_valid_pixels + "/" + row.field_pixels,
-    ];
-    const tr = makeRow(["", ...values]);
+    const original = formatMean(row.original_mean_ndvi);
+    const values = fills ? fillSeries.map(({method}) => formatMean(row[method + "_mean_ndvi"]))
+      : [row.original_valid_pixels + "/" + row.field_pixels];
+    const tr = makeRow(["", original, ...values]);
     const button = document.createElement("button");
     button.type = "button";
     button.className = "date-button";

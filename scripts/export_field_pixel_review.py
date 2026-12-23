@@ -9,6 +9,7 @@ import csv
 import json
 from pathlib import Path
 import shutil
+from statistics import mean
 from tempfile import TemporaryDirectory
 
 import matplotlib
@@ -133,6 +134,57 @@ def export_field(source, output, report, field, adaptive_fallback):
     return pixel_data, field_mean_rows(dates, field, values, flags, adaptive_fallback)
 
 
+def export_holdouts(source, output, report):
+    """Report paired errors from clear-field experiments separately from natural fills."""
+    metrics = source / "controlled_holdout_metrics.csv"
+    if not metrics.is_file():
+        return {}
+    cases = {(case["field_id"], case["date"]): case for case in report["cases"]
+             if case["experiment"] == "controlled"}
+    methods = METHODS[1:]
+    paired = {key: {} for key in cases}
+    with metrics.open(newline="") as stream:
+        reader = csv.DictReader(stream)
+        columns = reader.fieldnames
+        records = [row for row in reader if row["method"] in methods]
+    for row in records:
+        key = row["field_id"], row["date"]
+        case = cases[key]
+        method = row["method"]
+        if (int(row["n"]) != case["common_pixels"] or int(row["common_pixels"]) != case["common_pixels"]
+                or int(row["field_pixels"]) != case["field_pixels"] or method in paired[key]):
+            raise ValueError(f"Controlled holdout scores differ from paired support: {key} {method}")
+        paired[key][method] = {name: float(row[name]) if row[name] else None
+                               for name in ("rmse", "mae", "field_mean_error")}
+    with (output / "values" / "field_holdout_metrics.csv").open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=columns)
+        writer.writeheader()
+        writer.writerows(records)
+
+    fields = {}
+    for field in report["fields"]:
+        field_id = field["field_id"]
+        dates = []
+        for key, case in sorted(cases.items()):
+            if key[0] != field_id:
+                continue
+            if paired[key].keys() != set(methods):
+                raise ValueError(f"Incomplete controlled holdout comparison: {key}")
+            dates.append({"date": key[1], "field_pixels": case["field_pixels"],
+                          "common_pixels": case["common_pixels"], "scores": paired[key]})
+        complete = [row["scores"] for row in dates if row["common_pixels"] == row["field_pixels"]]
+        summary = {}
+        for method in methods:
+            scores = [row[method] for row in complete]
+            summary[method] = {
+                "pixel_rmse": mean(s["rmse"] for s in scores) if scores else None,
+                "pixel_mae": mean(s["mae"] for s in scores) if scores else None,
+                "field_mean_rmse": mean(s["field_mean_error"] ** 2 for s in scores) ** .5 if scores else None,
+            }
+        fields[field_id] = {"case_rows": dates, "complete_dates": len(complete), "summary": summary}
+    return fields
+
+
 def export(source, output):
     report = json.loads((source / "run.json").read_text())
     natural = {row["date"]: row for row in report["cases"] if row["experiment"] == "natural"}
@@ -153,6 +205,7 @@ def export(source, output):
         "dates": report["dates"], "year": report["year"],
         "fields": [{"id": field["id"], "crop": field["crop"], "example_date": field["example_date"], "rows": rows}
                    for field, rows in zip(pixel_fields, mean_rows, strict=True)],
+        "holdouts": export_holdouts(source, output, report),
     }
     (output / "field_means.js").write_text("window.fieldMeanData = " + json.dumps(mean_payload, allow_nan=False) + ";\n")
     with (output / "values" / "field_mean_ndvi.csv").open("w", newline="") as stream:

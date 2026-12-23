@@ -83,7 +83,7 @@ function drawNdviSeries(chart, {year, allDates, dates, selectedDate, series, axi
   }
   const datePositions = dates.map((index) => ({index, x: x(times[index])}));
   for (const point of datePositions) line(point.x, bottom, point.x, bottom + 4, "#91a69b");
-  for (const {color, shape, radius, values, fallbacks} of series) {
+  for (const {color, shape, radius, values, fallbacks, sharedObservations} of series) {
     const ink = palette.getPropertyValue(color).trim();
     let previous;
     for (const point of datePositions) {
@@ -93,12 +93,17 @@ function drawNdviSeries(chart, {year, allDates, dates, selectedDate, series, axi
         continue;
       }
       const py = y(value);
-      if (previous && point.index === previous.index + 1) line(previous.x, previous.y, point.x, py, ink);
+      const shared = sharedObservations?.[point.index];
+      if (previous && point.index === previous.index + 1 && !(shared && previous.shared)) {
+        line(previous.x, previous.y, point.x, py, ink);
+      }
       const fallback = fallbacks?.[point.index];
       const selected = point.index === selectedDate;
-      marker(ctx, point.x, py, shape, selected ? radius + 1 : radius,
-        selected && series.length === 1 ? "#9c6426" : ink, fallback);
-      previous = {...point, y: py};
+      if (!shared) {
+        marker(ctx, point.x, py, shape, selected ? radius + 1 : radius,
+          selected && series.length === 1 ? "#9c6426" : ink, fallback);
+      }
+      previous = {...point, y: py, shared};
     }
   }
   chart.datePositions = datePositions;

@@ -1,5 +1,29 @@
 # STAIR output downloads
 
+## Manuscript and Clayton viewer December 23
+
+The [manuscript guide](../docs/manuscript/README.md), Word drafts, and editable
+workflow figures are available in the checkout. Sign in with the repository
+account to open the [December 23 draft release](https://github.com/mbharath2231/Stair_Project/releases/tag/untagged-d116841e0234076404e5).
+Download `clayton-2025-ndvi-viewer-december-23.zip` and `SHA256SUMS.txt`.
+Verify the ZIP against the checksum file and extract it into the repository
+root. It creates `outputs/field_validation/clayton_2025_pixel_review/`.
+If the December 8 viewer is already there, keep a copy separately before
+using the revised folder.
+
+Open `observed.html` for exact observed pixels, `cloud_fills.html` for
+single-date fill comparisons, `field_observed.html` for observed field means,
+`field_fills.html` for seasonal reconstructed means, and `field_accuracy.html`
+for paired errors and complete shared support by field and date. The `values/`
+folder contains the corresponding CSVs, including `field_holdout_metrics.csv`.
+All five pages work offline after extraction.
+
+The [December 23 study guide](../docs/handoffs/2026-12-23/STAIR_Study_Guide_2026-12-23.docx)
+records the results and what to write next. To rebuild the viewer, use the
+[December 6 field validation](#clayton-field-validation-december-6) inputs
+and the current viewer exporter. The earlier QGIS projects and observation
+caches are available through the releases below.
+
 ## Clayton Landsat coverage and NDVI boosting December 11
 
 Sign in with the repository account and open the
@@ -68,7 +92,8 @@ data are available in the checkout.
 
 | Deliverable | Location |
 | --- | --- |
-| Unified Landsat–MODIS workflow | [PDF](project_workflow/STAIR_project_workflow.pdf), [Draw.io](project_workflow/STAIR_project_workflow.drawio), [PNG](project_workflow/STAIR_project_workflow.png) |
+| Manuscript workflow in Mermaid | [Editable source and caption](project_workflow/STAIR_workflow_mermaid.md), [SVG](project_workflow/STAIR_workflow_mermaid.svg) |
+| Unified Landsat–MODIS workflow | [PDF](project_workflow/STAIR_project_workflow.pdf), [Draw.io](project_workflow/STAIR_project_workflow.drawio), [PNG](project_workflow/STAIR_project_workflow.png), [Editable PNG](project_workflow/STAIR_project_workflow.drawio.png) |
 | Mathematical workflow | [PDF](project_workflow/STAIR_mathematical_workflow.pdf), [Draw.io](project_workflow/STAIR_mathematical_workflow.drawio), [PNG](project_workflow/STAIR_mathematical_workflow.png) |
 | Neighborhood boosting evaluation | [Four-figure report](boosting_evidence/STAIR_boosting_evidence.pdf), [paired data](boosting_evidence/paired_evidence.json), [individual figures](boosting_evidence/) |
 
@@ -105,8 +130,21 @@ To regenerate the viewer, first extract
 [December 6 field validation release](#clayton-field-validation-december-6).
 Its larger-field run contains the existing NDVI and origin GeoTIFF stacks.
 Run the [viewer exporter](../scripts/export_field_pixel_review.py) with
-a new `--output` directory. See the [December 8 study guide](../docs/handoffs/2026-12-08/STAIR_Study_Guide_2026-12-08.docx)
-for definitions, verified results and the development checkpoint.
+a new `--output` directory. Open `observed.html` for the exact-pixel time
+series or `field_observed.html` for fixed-footprint field means. The pixel
+view links to the separate single-date map comparison in `cloud_fills.html`.
+The field view links to the full reconstructed season in `field_fills.html`.
+Missing observations and unresolved fills have blank NDVI values.
+
+When the larger-field run includes `controlled_holdout_metrics.csv`, the
+exporter adds the paired scores in `field_accuracy.html` and
+`values/field_holdout_metrics.csv`. The summary averages the per-date
+pixel scores using dates with complete shared support. The acquisition
+table also shows scores from dates with partial matched coverage.
+Field-mean RMSE uses the error in the complete field mean on those same
+full-support dates. See the
+[December 8 study guide](../docs/handoffs/2026-12-08/STAIR_Study_Guide_2026-12-08.docx)
+for the original viewer and the archived definitions.
 
 ## Clayton field validation December 6
 

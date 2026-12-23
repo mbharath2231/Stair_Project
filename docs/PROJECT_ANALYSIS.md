@@ -315,3 +315,60 @@ Official technical references used:
 - [Associated Dryad data listing](https://datadryad.org/dataset/doi:10.5061/dryad.4xgxd25dg)
 
 This review is a project baseline for future sessions. Update findings and measured evidence as implementation changes; do not treat historical figures or this static audit as certification of a later pipeline.
+
+## Repository history for the manuscript
+
+The reviewed GitHub tips are `31964f8` on `main` and `0a8cf52` on
+`codex/stair-fcc-handoff`. The two branches share the first 18 commits.
+The handoff branch contains 35 commits from June 23 through December 11,
+2026. The timeline below follows the committed source and the documented
+checks for each stage.
+
+| Development stage | What the repository shows |
+| --- | --- |
+| Initial satellite access and band inspection | The June 23 scripts found a same-day Landsat 8 and MODIS pair in Earth Engine, displayed a cloudy Landsat scene in true color, and displayed Landsat red and near-infrared (NIR) separately. Early MODIS input came from the 250 m MOD09GQ product. [Initial pairing](https://github.com/mbharath2231/Stair_Project/commit/6c6586f) · [Red and NIR inspection](https://github.com/mbharath2231/Stair_Project/commit/c8a6346) |
+| First reflectance-to-NDVI prototypes | The June 26 code estimated red and NIR on a missing date from a single matched reference day and then calculated NDVI. The June 29 script attempted an eight-day NDVI series from May through October 2021. These were early single-reference experiments. [Missing-date prototype](https://github.com/mbharath2231/Stair_Project/commit/ea3580b) · [Six-month series](https://github.com/mbharath2231/Stair_Project/commit/441b6b6) |
+| Temporal and spatial gap filling | The July scripts tested red-band values, temporal regression, pixel time series, and spatial offsets. They developed scene-wide global correction and adaptive correction using K-means classes, including a local 5 km demonstration. [Temporal work](https://github.com/mbharath2231/Stair_Project/commit/c9315cc) · [Spatial and pixel-series work](https://github.com/mbharath2231/Stair_Project/commit/e333dd3) · [Adaptive correction](https://github.com/mbharath2231/Stair_Project/commit/1132b4c) · [5 km demonstration](https://github.com/mbharath2231/Stair_Project/commit/4dd859e) |
+| Antigravity-era package and fusion work | The September implementation moved the methods into separate modules for sensor inputs, temporal reconstruction, adaptive correction, fusion, diagnostics, and visualization. October added reflectance exports and stage-by-stage false-color composites, changed the fusion implementation, and archived the original scripts. [Antigravity implementation](https://github.com/mbharath2231/Stair_Project/commit/71864e8) · [October fusion and FCC exports](https://github.com/mbharath2231/Stair_Project/commit/fbe99d9) · [Archive reorganization](https://github.com/mbharath2231/Stair_Project/commit/4982eeb) |
+| Controlled reflectance and fusion tests | The maintained Clayton pipeline applies physical reflectance scaling and QA screening. The QGIS comparison shows original, masked, temporal, global, and adaptive states on one grid. Masked clear pixels support reflectance accuracy tests. The seven-day fusion experiments withhold target Landsat dates from anchor preparation and compare the resulting reflectance and NDVI on common pixels. [Spatial stages and FCC review](https://github.com/mbharath2231/Stair_Project/commit/57ce6e9) · [Weekly fusion evaluation](https://github.com/mbharath2231/Stair_Project/commit/9a2324b) |
+| Historical inputs and seasonal NDVI | The historical workflow keeps date-aligned red and NIR inputs and labels each daily NDVI estimate by source. Later studies compared training periods and linear, nonlinear, CNN, and recurrent corrections to Landsat gap filling. The field workflow added per-pixel and fixed-footprint mean NDVI time series and compared their errors separately. [Historical reflectance and NDVI](https://github.com/mbharath2231/Stair_Project/commit/a31e2e5) · [Nonlinear spatial comparison](https://github.com/mbharath2231/Stair_Project/commit/f37c8ff) · [Field analysis](https://github.com/mbharath2231/Stair_Project/commit/223d7a0) · [Time-series viewers](https://github.com/mbharath2231/Stair_Project/commit/1e5bbee) |
+| Long-history reconstruction and watershed pilot | The 66-date Clayton benchmark withheld three acquisitions per year. Later experiments checked missing prediction support and compared reflectance correction with direct NDVI correction. Separately, the five-day River Raisin pilot exercised restoration on both sensors, alignment, and fusion, with one withheld Landsat date for accuracy assessment. [Clayton coverage and NDVI corrections](https://github.com/mbharath2231/Stair_Project/commit/0a8cf52) · [River Raisin pilot](WATERSHED_PILOT.md) |
+
+### Scientific sequence and evidence
+
+1. **Inspect and reconstruct surface reflectance.** The Landsat 8/9 false-color
+   display places NIR, red, and green (bands 5, 4, and 3) into the display’s red,
+   green, and blue channels. The shared QGIS stretch exposes field boundaries,
+   cloud gaps, and seams across restoration stages. Temporal interpolation,
+   global adjustment, and adaptive adjustment operate on scaled reflectance
+   values. Compare those values against withheld clear pixels to measure error.
+   The July 22, 2022 cloud-shaped holdout gives NIR RMSE of 0.03377, 0.02821,
+   and 0.02808 and red RMSE of 0.01912, 0.01776, and 0.01763 for the three
+   stages, respectively, on the same 6,385 pixels. The natural-cloud July 29
+   image illustrates appearance. [The Clayton spatial checks](WORK_STATE.md#july-29-clayton-run)
+2. **Evaluate fusion on missing acquisition dates.** On earlier and later
+   paired dates, calculate Landsat minus aligned MODIS for each reflectance
+   band. Interpolate those differences and add them to target-date MODIS.
+   Some early displays used the target date as the reference and reproduced
+   the restored Landsat by construction. The withheld-date experiments test
+   whether the fusion predicts a new date. Compare them with Landsat-only
+   interpolation and record where the estimates have support.
+   [Weekly fusion implementation](../scripts/run_fusion_week.py)
+3. **Calculate NDVI and follow it through time.** The normalized difference
+   uses the scaled red and NIR values at each pixel, `(NIR - Red) / (NIR + Red)`.
+   Green contributes to the false-color display. Repeat the index calculation
+   on each date to form the pixel time series. The mean of pixel NDVI over an
+   unchanged field footprint summarizes the average field condition. This is
+   a downstream evaluation alongside the per-band and pixel-level results.
+   [NDVI implementation](../stair/ndvi.py) · [Field experiments](FIELD_COMPARISON.md)
+4. **Scale beyond Clayton with explicit validation.** The three Clayton
+   field polygons lie inside the project’s watershed boundary. The local
+   field tests and the brief whole-watershed fusion pilot establish evidence
+   at different scopes. A seasonal watershed product requires additional
+   tests across fields and dates. [River Raisin pilot](WATERSHED_PILOT.md)
+
+The manuscript can follow the order of the scientific workflow even though
+the early Git history contains overlapping experiments. Cover-crop monitoring
+motivates the work. The committed comparisons evaluate reflectance
+reconstruction, fusion, and NDVI, with seasonal cover-crop detection as a
+downstream application.

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Clayton · Field NDVI holdout accuracy</title>
+  <link rel="stylesheet" href="review.css">
+  <script defer src="field_means.js"></script>
+  <script defer src="field_accuracy.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <p class="context" id="season"></p>
+    <h1>Field NDVI holdout accuracy</h1>
+    <p>Each test hides a clear field and its buffer, fills the gap, and scores the hidden pixels against same-day Landsat. The three methods share the same scoring pixels. Naturally cloudy pixels have no same-day Landsat reference.</p>
+  </header>
+  <p id="no-results" hidden>This export has no controlled holdout results.</p>
+  <div id="accuracy-results" hidden>
+    <section>
+      <h2>Scores on dates with full matched coverage</h2>
+      <p>Each date gets equal weight in the average pixel RMSE and MAE. Field-mean RMSE measures the error in the average NDVI of the entire field. Bold marks the lowest error for each field and metric.</p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Field</th><th scope="col">Method</th><th scope="col">Full dates</th><th scope="col">Avg. pixel RMSE</th><th scope="col">Avg. pixel MAE</th><th scope="col">Field-mean RMSE</th></tr></thead>
+          <tbody id="summary"></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="accuracy-detail">
+      <h2>Pixel RMSE by acquisition</h2>
+      <div class="controls"><label>Field <select id="field"></select></label></div>
+      <p id="coverage" aria-live="polite"></p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th scope="col">Acquisition date</th><th scope="col">Matched pixels</th><th scope="col">Adaptive</th><th scope="col">Ridge</th><th scope="col">Boosting</th></tr></thead>
+          <tbody id="dates"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  <div class="links">
+    <a id="fill-view" class="action" href="field_fills.html">Open reconstructed time series</a>
+    <a id="holdout-csv" href="values/field_holdout_metrics.csv" download hidden>Download holdout scores</a>
+  </div>
+</main>
+</body>
+</html>

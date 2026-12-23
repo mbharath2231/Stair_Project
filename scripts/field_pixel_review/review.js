@@ -11,6 +11,7 @@ const pixelSelect = get("pixel");
 const dateSelect = get("date");
 const finite = Number.isFinite;
 const display = (v) => finite(v) ? v.toPrecision(9) : "";
+const allDates = data.dates.map((_, index) => index);
 const states = { field: 0, pixel: 0, date: 0 };
 
 const activeField = () => data.fields[states.field];
@@ -41,15 +42,31 @@ function options(select, choices, selected) {
   select.value = selected;
 }
 
+function defaultPixel(field) {
+  const center = field.example_pixel;
+  if (!fills || states.date === undefined || !finite(entry("original", center))) return center;
+  const [, east, north] = field.pixels[center];
+  let nearest = center;
+  let distance = Infinity;
+  field.pixels.forEach(([, x, y], index) => {
+    const squaredDistance = (x - east) ** 2 + (y - north) ** 2;
+    if (!finite(entry("original", index)) && squaredDistance < distance) {
+      nearest = index;
+      distance = squaredDistance;
+    }
+  });
+  return nearest;
+}
+
 function setField(fieldIndex, pixelId, date) {
   states.field = fieldIndex;
   const field = activeField();
   const found = field.pixels.findIndex(([id]) => id === pixelId);
-  states.pixel = found < 0 ? field.example_pixel : found;
-  const available = fills ? field.gap_dates : data.dates.map((_, i) => i);
+  const available = fills ? field.gap_dates : allDates;
   const given = data.dates.indexOf(date);
   const example = data.dates.indexOf(field.example_date);
   states.date = available.includes(given) ? given : available.includes(example) ? example : available[0];
+  states.pixel = found < 0 ? defaultPixel(field) : found;
   options(pixelSelect, field.pixels.map(([id], index) => [index, id]), states.pixel);
   options(dateSelect, available.map((index) => [index, data.dates[index]]), states.date);
   dateSelect.disabled = !available.length;
@@ -89,18 +106,12 @@ function renderMap(method) {
   ctx.strokeRect(x, y, scale, scale);
 }
 
-function missingDates() {
-  return activeField().gap_dates.filter((i) => !finite(entry("original", states.pixel, i)));
-}
-
 function plot() {
-  const dates = fills ? missingDates() : data.dates.map((_, i) => i);
-  const series = (fills ? fillSeries : [observedSeries]).map((style) => ({
-    ...style,
-    values: data.dates.map((_, i) => entry(style.method, states.pixel, i)),
-    fallbacks: fills ? data.dates.map((_, i) => sourceOf(style.method, i).toLowerCase().includes("fallback")) : null,
-  }));
-  drawNdviSeries(get("chart"), {year: data.year, allDates: data.dates, dates, selectedDate: states.date, series});
+  const values = allDates.map((index) => entry("original", states.pixel, index));
+  drawNdviSeries(get("chart"), {
+    year: data.year, allDates: data.dates, dates: allDates, selectedDate: states.date,
+    series: [{...observedSeries, values}],
+  });
 }
 
 function row(values) {
@@ -128,37 +139,6 @@ function selectDate(index) {
   render();
 }
 
-function renderMissingSeries(pixelId) {
-  const dates = missingDates();
-  get("series-summary").textContent = dates.length
-    ? pixelId + " · Original NDVI missing on " + dates.length + " of " + data.dates.length + " acquisitions."
-    : pixelId + " · Original NDVI available on all " + data.dates.length + " acquisitions.";
-  get("series-content").hidden = dates.length === 0;
-  get("missing-dates").replaceChildren(...dates.map((index) => {
-    const tr = document.createElement("tr");
-    tr.dataset.date = data.dates[index];
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "date-button";
-    button.textContent = data.dates[index];
-    if (index === states.date) button.setAttribute("aria-current", "date");
-    button.addEventListener("click", () => {
-      selectDate(index);
-      get("missing-dates").querySelector('[aria-current="date"]').focus();
-    });
-    tr.insertCell().append(button);
-    for (const {method} of fillSeries) {
-      const cell = tr.insertCell();
-      const origin = document.createElement("span");
-      origin.className = "estimate-source";
-      origin.textContent = sourceOf(method, index);
-      cell.append(display(entry(method, states.pixel, index)), origin);
-    }
-    return tr;
-  }));
-  plot();
-}
-
 function render() {
   const field = activeField();
   const [id, east, north] = field.pixels[states.pixel];
@@ -167,21 +147,25 @@ function render() {
   const other = get("other-view");
   const opts = new URLSearchParams({field: field.id, date: day, pixel: id});
   other.href = (fills ? "observed.html?" : "cloud_fills.html?") + opts.toString();
-  get("field-view").href = (fills ? "field_fills.html?" : "field_observed.html?") + new URLSearchParams({field: field.id, date: day});
+  if (!fills) get("field-view").href = "field_observed.html?" + new URLSearchParams({field: field.id, date: day});
   get("csv").href = "values/" + field.id + (fills ? "_gap_estimates.csv" : "_observed.csv");
-  for (const method of methods) renderMap(method);
+  const observed = display(entry("original"));
   if (fills) {
+    get("comparison").hidden = !day;
+    get("fill-status").textContent = !day ? "This field has original NDVI on every acquisition." : observed
+      ? day + " · This pixel has a Landsat observation, which all three methods retain."
+      : day + " · Original NDVI is missing at this pixel.";
+    if (!day) return;
     get("coordinate").textContent = coord;
     get("estimates").replaceChildren(...methods.map((method, i) => row([names[i], display(entry(method)), sourceOf(method)])));
-    renderMissingSeries(id);
   } else {
     get("chart-title").textContent = coord;
-    const observed = display(entry("original"));
     get("readout").textContent = day + (observed ? " · Original NDVI " + observed : " · Original NDVI unavailable");
     get("series").replaceChildren(...data.dates.map((date, index) => row([date, display(entry("original", states.pixel, index))])));
-    other.textContent = field.gap_dates.includes(states.date) ? "Compare fills for " + day : "Open cloud-fill dates";
+    other.textContent = field.gap_dates.includes(states.date) ? "Compare fills for " + day : "Browse dates with gaps";
     plot();
   }
+  for (const method of methods) renderMap(method);
 }
 
 fieldSelect.addEventListener("change", () => setField(Number(fieldSelect.value), null, data.dates[states.date]));
@@ -202,7 +186,7 @@ for (const method of methods) {
     render();
   });
 }
-bindNdviSeries(get("chart"), selectDate, plot);
+if (!fills) bindNdviSeries(get("chart"), selectDate, plot);
 
 const index = Math.max(0, data.fields.findIndex((field) => field.id === query.get("field")));
 options(fieldSelect, data.fields.map((field, i) => [i, field.id + " · " + field.crop]), index);
